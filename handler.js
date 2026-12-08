@@ -230,7 +230,7 @@ async function handleApi(req, res, pathname) {
     const plant = plantById(body.plantId);
     if (!plant) return sendJson(res, 400, { error: 'Escolha uma das 5 plantas.' });
     if (player.mascot_plant_id && await store.countRuns(player.id) > 0) {
-      return sendJson(res, 400, { error: 'A mascote já foi escolhida.' });
+      return sendJson(res, 400, { error: 'A planta do orquidário já foi escolhida.' });
     }
     await store.updatePlayer(player.id, { mascot_plant_id: plant.id });
     return sendJson(res, 200, { ok: true, mascotPlantId: plant.id });
@@ -241,7 +241,7 @@ async function handleApi(req, res, pathname) {
   // melhor partida de cada jogador.
   if (req.method === 'POST' && pathname === '/api/run/start') {
     if (!player.mascot_plant_id) {
-      return sendJson(res, 400, { error: 'no_mascot', message: 'Escolha sua planta mascote primeiro.' });
+      return sendJson(res, 400, { error: 'no_mascot', message: 'Escolha a planta do seu orquidário virtual primeiro.' });
     }
     let run = await store.getActiveRun(player.id);
     if (!run) run = await store.createRun(player.id);

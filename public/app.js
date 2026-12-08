@@ -42,7 +42,7 @@ function fmtTime(s) {
   return `${m}:${r}`;
 }
 
-// ---------- mascote (ilustração por estágio, na cor da planta escolhida) ----------
+// ---------- planta do orquidário virtual (ilustração por estágio, na cor da planta escolhida) ----------
 function mascotSVG(stage, plant) {
   const petal = plant ? plant.flowerColor : '#f48fb1';
   const lip = plant ? plant.lipColor : '#c2185b';
@@ -101,7 +101,7 @@ function mascotSVG(stage, plant) {
         <circle cx="100" cy="74" r="5" fill="#f7eb43"/>
       </g>`;
   }
-  return `<svg viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Planta mascote">${inner}</svg>`;
+  return `<svg viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Orquídea do seu orquidário virtual">${inner}</svg>`;
 }
 
 // ---------- compartilhar ----------
@@ -224,7 +224,7 @@ function renderHome() {
   const p = me.player;
   const plant = plantById(p.mascotPlantId);
   $('home-mascot').innerHTML = mascotSVG(me.stage, plant);
-  $('home-stage').textContent = `Sua mascote: ${me.stageName}` + (plant ? ` — ${plant.short}` : '');
+  $('home-stage').textContent = `Seu orquidário: ${me.stageName}` + (plant ? ` — ${plant.short}` : '');
   const unlocked = p.unlockedCards.length;
   $('home-progress').style.width = `${(unlocked / 5) * 100}%`;
   $('home-cards-count').textContent = `${unlocked} de 5 cartas desbloqueadas`;
@@ -435,11 +435,11 @@ function showResult(fin) {
   $('result-score').textContent = `Você acertou ${fin.correctCount} de ${fin.totalSteps} e fez ${fin.points} pontos.`;
   $('result-time').textContent = `Tempo: ${fmtTime(fin.elapsedSeconds)}`;
   if (fin.flowered && fin.prize) {
-    $('result-flower').textContent = '🌸 Sua mascote floresceu! Você ganhou o cupom de 15% de desconto.';
+    $('result-flower').textContent = '🌸 Sua orquídea floresceu no orquidário! Você ganhou o cupom de 15% de desconto.';
   } else if (fin.flowered) {
-    $('result-flower').textContent = '🌸 Sua mascote floresceu de novo! O cupom de 15% vale só na primeira vez que você vence — você já ganhou o seu.';
+    $('result-flower').textContent = '🌸 Sua orquídea floresceu de novo no orquidário! O cupom de 15% vale só na primeira vez que você vence — você já ganhou o seu.';
   } else {
-    $('result-flower').textContent = 'Sua mascote ainda não floresceu. Jogue de novo para tentar o gabarito!';
+    $('result-flower').textContent = 'Sua orquídea ainda não floresceu. Jogue de novo para tentar o gabarito!';
   }
   $('btn-replay').style.display = 'block';
   // A imagem de conquista traz o selo do cupom de 15%: só aparece quando
