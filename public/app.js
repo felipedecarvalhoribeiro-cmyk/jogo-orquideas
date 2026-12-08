@@ -253,34 +253,26 @@ function renderHome() {
 $('btn-play').onclick = startGame;
 
 // ---------- mapa das fases (caminho sinuoso, estilo Candy Crush) ----------
-// Uma parada por carta, na ordem de desbloqueio, ziguezagueando pelo
-// caminho; a próxima carta traz o marcador "Você está aqui" e as que
-// faltam ficam trancadas e esfumaçadas. A Fase 2 é a última parada.
-const MAP_ORDER = ['helen', 'sweet', 'irene', 'pastoral', 'chia'];
-const MAP_SIDES = ['left', 'right', 'left', 'right', 'center'];
-
+// Uma parada por ESPÉCIE/desafio, não uma por carta: o desafio das
+// Cattleyas (Fase 1, com as 5 cartas dentro dele) é a primeira bolinha;
+// a Fase 2 é a próxima espécie, ainda mistério. As cartas ficam na
+// coleção "Suas cartas" abaixo do mapa.
 function renderMap(p, unlocked) {
-  const nextIndex = p.completedChallenge ? -1 : unlocked;
+  const done = !!p.completedChallenge;
   let html = '';
-  MAP_ORDER.forEach((id, i) => {
-    const pl = plantById(id);
-    if (!pl) return;
-    const has = p.unlockedCards.includes(id);
-    const isNext = i === nextIndex;
-    html += `<div class="path-stop pos-${MAP_SIDES[i]}${has ? '' : ' locked'}">
-      <div class="path-stop-inner">
-        ${isNext ? '<div class="path-here">📍 Você está aqui</div>' : ''}
-        ${has
-          ? `<div class="path-node"><img src="${pl.photo}" alt="${escapeHtml(pl.name)}"><span class="path-num">${i + 1}</span></div>
-             <div class="path-label">${escapeHtml(pl.short)}</div>`
-          : `<div class="path-node locked${isNext ? ' next' : ''}"><span class="lock">🔒</span><span class="path-num">${i + 1}</span></div>
-             <div class="path-label">Carta secreta</div>`}
-      </div>
-    </div>`;
-  });
-  html += `<div class="path-stop pos-center locked">
+  // Parada 1: o desafio das Cattleyas (Fase 1)
+  html += `<div class="path-stop pos-left">
     <div class="path-stop-inner">
-      ${p.completedChallenge ? '<div class="path-here">📍 Você está aqui</div>' : ''}
+      ${!done ? '<div class="path-here">📍 Você está aqui</div>' : ''}
+      <div class="path-node${!done ? ' next' : ''}"><span class="big-q">${done ? '✅' : '🌸'}</span></div>
+      <div class="path-label">Fase 1 · Cattleyas</div>
+      <div class="path-sub">${done ? 'Concluída! 🎉' : `${unlocked} de 5 cartas`}</div>
+    </div>
+  </div>`;
+  // Parada 2: a próxima espécie (Fase 2, mistério)
+  html += `<div class="path-stop pos-right locked">
+    <div class="path-stop-inner">
+      ${done ? '<div class="path-here">📍 Você está aqui</div>' : ''}
       <div class="path-node locked fase2"><span class="big-q">?</span></div>
       <div class="path-label">Fase 2 · Mistério</div>
       <div class="path-sub">Outra espécie, em breve</div>
