@@ -84,7 +84,34 @@ Variáveis de ambiente:
 O jogo é um app Node.js com um arquivo SQLite. Qualquer hospedagem
 gratuita de Node serve. Exemplos:
 
-### Render (grátis, recomendado para começar)
+### Vercel (grátis, sem cartão, recomendado para começar)
+
+1. Suba esta pasta para um repositório no GitHub.
+2. Na Vercel, entre com o GitHub e clique em **Add New → Project → Import**
+   no repositório.
+3. Framework: **Other**. Não precisa de Build Command — a Vercel roda o
+   `npm install` sozinha.
+4. Em **Environment Variables**, adicione:
+   - `DATABASE_URL` = a string de conexão do Postgres no Supabase (plano
+     grátis, sem cartão). É ela que faz os cadastros e o ranking
+     sobreviverem a reinícios e deploys.
+   - `PUBLIC_BASE_URL` = o endereço do serviço (ex.:
+     `https://jogo-orquideas.vercel.app`). Se não preencher, o jogo usa
+     o `VERCEL_URL` que a Vercel injeta sozinha.
+5. Deploy. O endereço do serviço é o link para mandar aos clientes.
+
+> Como funciona na Vercel: os arquivos de `public/` são servidos
+> estaticamente e as rotas `/api/*` vão para a função serverless em
+> `api/index.js`, que é o mesmo handler do `server.js` local. O plano
+> Hobby é grátis e não pede cartão. Os dados ficam no Postgres do
+> Supabase (`DATABASE_URL`), nunca no disco da função.
+
+### Render (grátis, mas pede cartão em contas novas)
+
+> Atenção (dez/2026): o Render passou a exigir um cartão de crédito para
+> criar qualquer serviço em contas novas, mesmo no plano grátis — só uma
+> autorização temporária de US$ 1, sem cobrança, mas cartão. Por isso a
+> Vercel acima virou o caminho recomendado sem cartão.
 
 1. Suba esta pasta para um repositório no GitHub (ou GitLab/Bitbucket).
 2. No Render, crie **New → Web Service** e escolha o repositório — ou
