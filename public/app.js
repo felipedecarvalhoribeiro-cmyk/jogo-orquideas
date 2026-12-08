@@ -1,0 +1,533 @@
+// Desafio Mais Orquídeas — versão pública (frontend).
+// Linguagem simples, botões grandes, tudo em pt-BR.
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const TOKEN_KEY = 'desafio_token';
+
+let token = localStorage.getItem(TOKEN_KEY) || null;
+let me = null;          // perfil + progresso
+let plants = [];        // lista das 5 plantas
+let baseUrl = '';
+let run = null;         // partida em andamento
+let steps = [];         // passos públicos
+let stepIndex = 0;
+let elapsed = 0;
+let timerId = null;
+let pickedMascot = null;
+let lastResult = null;
+
+const LETTERS = ['A', 'B', 'C', 'D'];
+
+// ---------- API ----------
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch(path, { ...opts, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Aconteceu um erro. Tente de novo.');
+  return data;
+}
+
+// ---------- telas ----------
+function show(id) {
+  document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+  $(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function fmtTime(s) {
+  const m = Math.floor(s / 60);
+  const r = String(s % 60).padStart(2, '0');
+  return `${m}:${r}`;
+}
+
+// ---------- mascote (ilustração por estágio, na cor da planta escolhida) ----------
+function mascotSVG(stage, plant) {
+  const petal = plant ? plant.flowerColor : '#f48fb1';
+  const lip = plant ? plant.lipColor : '#c2185b';
+  const outline = petal === '#ffffff' ? '#c9c9c9' : petal;
+  const soil = '#5d4037';
+  const leaf = '#4e9a51';
+  const bulb = '#8bc34a';
+  const stem = '#4e9a51';
+  let inner = '';
+  if (stage === 1) {
+    inner = `
+      <ellipse cx="100" cy="160" rx="62" ry="16" fill="${soil}"/>
+      <ellipse cx="100" cy="146" rx="15" ry="19" fill="#8d6e63"/>
+      <ellipse cx="100" cy="142" rx="7" ry="9" fill="#a1887f"/>`;
+  } else if (stage === 2) {
+    inner = `
+      <ellipse cx="100" cy="160" rx="62" ry="16" fill="${soil}"/>
+      <path d="M100 158 C100 120 92 104 74 96 C90 96 100 108 102 122 C106 106 118 96 132 96 C120 108 110 126 108 158 Z" fill="${leaf}"/>
+      <path d="M100 158 L100 118" stroke="${stem}" stroke-width="5" stroke-linecap="round"/>`;
+  } else if (stage === 3) {
+    inner = `
+      <ellipse cx="100" cy="160" rx="66" ry="16" fill="${soil}"/>
+      <ellipse cx="72" cy="138" rx="13" ry="26" fill="${bulb}"/>
+      <ellipse cx="100" cy="132" rx="13" ry="30" fill="${bulb}"/>
+      <ellipse cx="128" cy="138" rx="13" ry="26" fill="${bulb}"/>
+      <path d="M72 116 C58 84 62 66 48 52 C66 56 78 78 78 112 Z" fill="${leaf}"/>
+      <path d="M100 104 C96 70 102 50 92 34 C110 44 112 74 106 104 Z" fill="${leaf}"/>
+      <path d="M128 116 C142 84 138 66 152 52 C134 56 122 78 122 112 Z" fill="${leaf}"/>`;
+  } else if (stage === 4) {
+    inner = `
+      <ellipse cx="100" cy="160" rx="66" ry="16" fill="${soil}"/>
+      <ellipse cx="72" cy="138" rx="13" ry="26" fill="${bulb}"/>
+      <ellipse cx="100" cy="132" rx="13" ry="30" fill="${bulb}"/>
+      <ellipse cx="128" cy="138" rx="13" ry="26" fill="${bulb}"/>
+      <path d="M72 116 C58 84 62 66 48 52 C66 56 78 78 78 112 Z" fill="${leaf}"/>
+      <path d="M128 116 C142 84 138 66 152 52 C134 56 122 78 122 112 Z" fill="${leaf}"/>
+      <path d="M100 104 L100 62" stroke="${stem}" stroke-width="5" stroke-linecap="round"/>
+      <path d="M100 62 C86 62 80 76 84 92 C88 104 96 110 100 112 C104 110 112 104 116 92 C120 76 114 62 100 62 Z" fill="#e8f5e9" stroke="#9ccc65" stroke-width="2"/>
+      <ellipse cx="100" cy="80" rx="8" ry="13" fill="${petal}" stroke="${outline}" stroke-width="1.5"/>`;
+  } else {
+    inner = `
+      <ellipse cx="100" cy="160" rx="66" ry="16" fill="${soil}"/>
+      <ellipse cx="72" cy="138" rx="13" ry="26" fill="${bulb}"/>
+      <ellipse cx="100" cy="132" rx="13" ry="30" fill="${bulb}"/>
+      <ellipse cx="128" cy="138" rx="13" ry="26" fill="${bulb}"/>
+      <path d="M72 116 C58 84 62 66 48 52 C66 56 78 78 78 112 Z" fill="${leaf}"/>
+      <path d="M128 116 C142 84 138 66 152 52 C134 56 122 78 122 112 Z" fill="${leaf}"/>
+      <path d="M100 104 L100 66" stroke="${stem}" stroke-width="5" stroke-linecap="round"/>
+      <g>
+        <ellipse cx="100" cy="46" rx="13" ry="20" fill="${petal}" stroke="${outline}" stroke-width="1.5"/>
+        <ellipse cx="76" cy="56" rx="12" ry="19" fill="${petal}" stroke="${outline}" stroke-width="1.5" transform="rotate(-38 76 56)"/>
+        <ellipse cx="124" cy="56" rx="12" ry="19" fill="${petal}" stroke="${outline}" stroke-width="1.5" transform="rotate(38 124 56)"/>
+        <ellipse cx="84" cy="80" rx="12" ry="17" fill="${petal}" stroke="${outline}" stroke-width="1.5" transform="rotate(-18 84 80)"/>
+        <ellipse cx="116" cy="80" rx="12" ry="17" fill="${petal}" stroke="${outline}" stroke-width="1.5" transform="rotate(18 116 80)"/>
+        <path d="M100 62 C88 62 82 74 86 86 C90 96 96 100 100 102 C104 100 110 96 114 86 C118 74 112 62 100 62 Z" fill="${lip}"/>
+        <circle cx="100" cy="74" r="5" fill="#f7eb43"/>
+      </g>`;
+  }
+  return `<svg viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Planta mascote">${inner}</svg>`;
+}
+
+// ---------- compartilhar ----------
+async function shareText(text) {
+  if (navigator.share) {
+    try { await navigator.share({ text }); return true; } catch (e) { if (e && e.name === 'AbortError') return true; }
+  }
+  try { await navigator.clipboard.writeText(text); alert('Texto copiado! Cole onde quiser compartilhar.'); return true; }
+  catch (e) { prompt('Copie o texto:', text); return false; }
+}
+
+async function shareFile(blob, filename, text) {
+  const file = new File([blob], filename, { type: blob.type });
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], text }); return true; }
+    catch (e) { if (e && e.name === 'AbortError') return true; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  await shareText(text);
+  return true;
+}
+
+async function shareCard(plant) {
+  const text = `Ganhei a carta ${plant.name} no Desafio Mais Orquídeas! 🌸 Jogue também: ${baseUrl}`;
+  try {
+    const res = await fetch(plant.photo);
+    const blob = await res.blob();
+    await shareFile(blob, `carta-${plant.id}.png`, text);
+  } catch (e) {
+    await shareText(text);
+  }
+}
+
+async function referFriends() {
+  const text = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas, colecione as cartas das Cattleyas clássicas e ganhe 15% de desconto: ${baseUrl}`;
+  await shareText(text);
+}
+
+// ---------- entrada ----------
+let mode = 'login';
+function setMode(m) {
+  mode = m;
+  $('tab-login').classList.toggle('on', m === 'login');
+  $('tab-register').classList.toggle('on', m === 'register');
+  $('field-name').style.display = m === 'register' ? 'block' : 'none';
+  $('auth-submit').textContent = m === 'register' ? 'Criar minha conta' : 'Entrar';
+  $('auth-error').classList.remove('show');
+}
+$('tab-login').onclick = () => setMode('login');
+$('tab-register').onclick = () => setMode('register');
+
+$('auth-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const err = $('auth-error');
+  err.classList.remove('show');
+  const phone = $('in-phone').value.trim();
+  const password = $('in-password').value;
+  try {
+    let data;
+    if (mode === 'register') {
+      const name = $('in-name').value.trim();
+      data = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, phone, password }) });
+    } else {
+      data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ phone, password }) });
+    }
+    token = data.token;
+    localStorage.setItem(TOKEN_KEY, token);
+    await enterApp();
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.add('show');
+  }
+};
+
+// ---------- fluxo principal ----------
+async function enterApp() {
+  const cfg = await api('/api/config');
+  baseUrl = cfg.baseUrl;
+  plants = await api('/api/plants');
+  const data = await api('/api/me');
+  me = data;
+  if (!me.player.mascotPlantId) return renderMascotChoice();
+  renderHome();
+}
+
+function renderMascotChoice() {
+  const grid = $('mascot-grid');
+  grid.innerHTML = '';
+  pickedMascot = null;
+  $('mascot-confirm').disabled = true;
+  plants.forEach((p) => {
+    const d = document.createElement('div');
+    d.className = 'plant-card';
+    d.innerHTML = `<img src="${p.photo}" alt="${p.name}"><div class="name">${p.name}</div>`;
+    d.onclick = () => {
+      pickedMascot = p.id;
+      grid.querySelectorAll('.plant-card').forEach((c) => c.classList.remove('picked'));
+      d.classList.add('picked');
+      $('mascot-confirm').disabled = false;
+    };
+    grid.appendChild(d);
+  });
+  show('screen-mascot');
+}
+
+$('mascot-confirm').onclick = async () => {
+  if (!pickedMascot) return;
+  try {
+    await api('/api/mascot', { method: 'POST', body: JSON.stringify({ plantId: pickedMascot }) });
+    await enterApp();
+  } catch (ex) { alert(ex.message); }
+};
+
+function plantById(id) { return plants.find((p) => p.id === id); }
+
+function renderHome() {
+  const p = me.player;
+  const plant = plantById(p.mascotPlantId);
+  $('home-mascot').innerHTML = mascotSVG(me.stage, plant);
+  $('home-stage').textContent = `Sua mascote: ${me.stageName}` + (plant ? ` — ${plant.short}` : '');
+  const unlocked = p.unlockedCards.length;
+  $('home-progress').style.width = `${(unlocked / 5) * 100}%`;
+  $('home-cards-count').textContent = `${unlocked} de 5 cartas desbloqueadas`;
+  $('map-phase1').textContent = p.completedChallenge
+    ? 'Concluída! Você venceu a Fase 1 🎉'
+    : `Você está aqui — ${unlocked} de 5 cartas`;
+  $('btn-play').textContent = me.activeRun ? '▶ Continuar jogando' : '▶ Jogar';
+
+  const grid = $('collection-grid');
+  grid.innerHTML = '';
+  plants.forEach((pl) => {
+    const has = p.unlockedCards.includes(pl.id);
+    const d = document.createElement('div');
+    d.className = 'plant-card' + (has ? '' : ' locked');
+    d.innerHTML = has
+      ? `<img src="${pl.photo}" alt="${pl.name}"><div class="name">${pl.name}</div>
+         <button class="btn-ghost" type="button" style="font-size:15px;padding:10px">📣 Compartilhar</button>`
+      : `<div class="lock">🔒</div><div class="name">Carta secreta</div><div class="small">Responda para desbloquear</div>`;
+    if (has) d.querySelector('button').onclick = (ev) => { ev.stopPropagation(); shareCard(pl); };
+    grid.appendChild(d);
+  });
+  show('screen-home');
+}
+
+$('btn-play').onclick = startGame;
+$('btn-ranking').onclick = () => renderRanking('screen-home');
+$('btn-refer').onclick = referFriends;
+$('btn-result-ranking').onclick = () => renderRanking('screen-result');
+$('btn-result-refer').onclick = referFriends;
+$('btn-ranking-back').onclick = () => (lastResult ? show('screen-result') : renderHome());
+$('btn-result-home').onclick = () => enterApp();
+
+$('btn-replay').onclick = async () => {
+  try {
+    await api('/api/run/start', { method: 'POST' });
+    await loadRun();
+  } catch (ex) { alert(ex.message); }
+};
+
+// ---------- ranking ----------
+async function renderRanking(from) {
+  try {
+    const data = await api('/api/ranking');
+    $('ranking-note').textContent = 'Quem acerta mais e em menos tempo fica na frente.';
+    const list = $('ranking-list');
+    if (!data.ranking.length) {
+      list.innerHTML = '<p>Ninguém terminou uma partida ainda. Seja a primeira pessoa!</p>';
+    } else {
+      list.innerHTML = data.ranking.map((r) => `
+        <div class="rank-row ${data.myRank === r.rank ? 'me' : ''}">
+          <span class="pos">${r.rank}º</span>
+          <span class="who">${escapeHtml(r.name)}</span>
+          <span class="pts">${r.correct}/20 · ${fmtTime(r.time)} · ${r.points} pts</span>
+        </div>`).join('');
+    }
+    lastResult = from === 'screen-result';
+    show('screen-ranking');
+  } catch (ex) { alert(ex.message); }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- jogo ----------
+async function startGame() {
+  try {
+    await api('/api/run/start', { method: 'POST' });
+    await loadRun();
+  } catch (ex) {
+    alert(ex.message);
+  }
+}
+
+async function loadRun() {
+  const data = await api('/api/run');
+  run = data;
+  steps = data.steps;
+  stepIndex = data.stepIndex;
+  elapsed = data.elapsedSeconds || 0;
+  renderStep();
+  startTimer();
+  show('screen-game');
+}
+
+function startTimer() {
+  stopTimer();
+  $('game-timer').textContent = '⏱ ' + fmtTime(elapsed);
+  timerId = setInterval(() => {
+    elapsed += 1;
+    $('game-timer').textContent = '⏱ ' + fmtTime(elapsed);
+  }, 1000);
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+function renderStep() {
+  const step = steps[stepIndex];
+  if (!step) return;
+  $('game-step').textContent = `Pergunta ${stepIndex + 1} de ${steps.length}`;
+  $('game-points').textContent = `${run.points} pts`;
+  $('game-pest-banner').style.display = step.kind === 'pest' ? 'block' : 'none';
+  $('game-card-name').textContent = step.kind === 'pest'
+    ? '⚠️ Cuidado! Sua planta está em perigo'
+    : `Carta: ${plantById(step.plantId).name}`;
+  $('game-question').textContent = step.question;
+  $('game-feedback').className = 'feedback';
+  $('game-feedback').innerHTML = '';
+  $('game-next').style.display = 'none';
+  const box = $('game-options');
+  box.innerHTML = '';
+  step.options.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'opt';
+    b.innerHTML = `<span class="letter">${LETTERS[i]}</span>${escapeHtml(opt)}`;
+    b.onclick = () => answer(i);
+    box.appendChild(b);
+  });
+}
+
+async function answer(optionIndex) {
+  const btns = [...$('game-options').children];
+  btns.forEach((b) => (b.disabled = true));
+  try {
+    const res = await api('/api/run/answer', {
+      method: 'POST',
+      body: JSON.stringify({ optionIndex, elapsedSeconds: elapsed }),
+    });
+    btns.forEach((b, i) => {
+      if (i === res.correctIndex) b.classList.add('right');
+      if (i === optionIndex && !res.correct) b.classList.add('wrong');
+    });
+    run.points = res.points;
+    $('game-points').textContent = `${res.points} pts`;
+    const fb = $('game-feedback');
+    fb.className = 'feedback show ' + (res.correct ? 'ok' : 'no');
+    fb.innerHTML = `<b>${res.correct ? '🎉 Acertou! +10 pontos' : 'Não foi dessa vez'}</b><br>${escapeHtml(res.explanation)}`;
+    const next = $('game-next');
+    next.style.display = 'block';
+    next.onclick = async () => {
+      if (res.unlockedCard) return showUnlock(res.unlockedCard, res);
+      if (res.finished) return showResult(res.finished);
+      stepIndex = res.stepIndex;
+      renderStep();
+    };
+  } catch (ex) {
+    alert(ex.message);
+    btns.forEach((b) => (b.disabled = false));
+  }
+}
+
+$('game-quit').onclick = () => { stopTimer(); enterApp(); };
+
+function showUnlock(plant, res) {
+  $('unlock-photo').src = plant.photo;
+  $('unlock-name').textContent = plant.name;
+  $('unlock-text').textContent = `Você ganhou a carta ${plant.name}! Ela já está na sua coleção.`;
+  $('unlock-share').onclick = () => shareCard(plant);
+  $('unlock-continue').onclick = () => {
+    if (res.finished) return showResult(res.finished);
+    stepIndex = res.stepIndex;
+    renderStep();
+    show('screen-game');
+  };
+  stopTimerKeep();
+  show('screen-unlock');
+}
+
+function stopTimerKeep() { stopTimer(); }
+
+// ---------- resultado ----------
+function showResult(fin) {
+  stopTimer();
+  lastResult = true;
+  $('result-title').textContent = fin.perfect ? 'Você venceu! 🎉' : 'Fim da partida';
+  $('result-score').textContent = `Você acertou ${fin.correctCount} de ${fin.totalSteps} e fez ${fin.points} pontos.`;
+  $('result-time').textContent = `Tempo: ${fmtTime(fin.elapsedSeconds)}`;
+  if (fin.flowered && fin.prize) {
+    $('result-flower').textContent = '🌸 Sua mascote floresceu! Você ganhou o cupom de 15% de desconto.';
+  } else if (fin.flowered) {
+    $('result-flower').textContent = '🌸 Sua mascote floresceu de novo! O cupom de 15% vale só na primeira vez que você vence — você já ganhou o seu.';
+  } else {
+    $('result-flower').textContent = 'Sua mascote ainda não floresceu. Jogue de novo para tentar o gabarito!';
+  }
+  $('btn-replay').style.display = 'block';
+  // A imagem de conquista traz o selo do cupom de 15%: só aparece quando
+  // o jogador ganhou o prêmio (primeiro gabarito). Gabarito repetido não
+  // ganha outro cupom, então não mostra a imagem de novo.
+  if (fin.perfect && fin.prize) {
+    $('result-achievement').style.display = 'block';
+    drawAchievement(fin);
+  } else {
+    $('result-achievement').style.display = 'none';
+  }
+  show('screen-result');
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function drawAchievement(fin) {
+  const canvas = $('achievement-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = 1080, H = 1350;
+  ctx.fillStyle = '#0d2e45';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#f7eb43';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(20, 20, W - 40, H - 40);
+
+  try {
+    const logo = await loadImage('/assets/marca.jpg');
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W / 2, 250, 150, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(logo, W / 2 - 150, 100, 300, 300);
+    ctx.restore();
+    ctx.strokeStyle = '#f7eb43';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(W / 2, 250, 150, 0, Math.PI * 2);
+    ctx.stroke();
+  } catch (e) { /* sem logo, segue o texto */ }
+
+  const plant = plantById(me.player.mascotPlantId);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f7eb43';
+  ctx.font = 'bold 54px Arial';
+  ctx.fillText('Venceu o Desafio', W / 2, 520);
+  ctx.fillText('Mais Orquídeas', W / 2, 585);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 52px Arial';
+  ctx.fillText(me.player.name, W / 2, 680);
+  ctx.font = '40px Arial';
+  ctx.fillText(`${fin.points} pontos  •  ${fmtTime(fin.elapsedSeconds)}`, W / 2, 750);
+
+  try {
+    const photo = await loadImage(plant.photo);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W / 2, 950, 130, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(photo, W / 2 - 130, 820, 260, 260);
+    ctx.restore();
+  } catch (e) { /* sem foto, segue */ }
+
+  ctx.fillStyle = '#f7eb43';
+  ctx.beginPath();
+  ctx.arc(W / 2, 1170, 78, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0d2e45';
+  ctx.font = 'bold 44px Arial';
+  ctx.fillText('15%', W / 2, 1160);
+  ctx.font = 'bold 26px Arial';
+  ctx.fillText('DE DESCONTO', W / 2, 1198);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 38px Arial';
+  ctx.fillText('Jogue também!', W / 2, 1290);
+  ctx.font = '28px Arial';
+  ctx.fillStyle = '#b9d2e0';
+  ctx.fillText(baseUrl, W / 2, 1330);
+
+  canvas._blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+}
+
+$('btn-share-achievement').onclick = async () => {
+  const canvas = $('achievement-canvas');
+  const blob = canvas._blob || (await new Promise((res) => canvas.toBlob(res, 'image/png')));
+  const text = `${me.player.name} venceu o desafio das orquídeas! 🌸 Jogue também: ${baseUrl}`;
+  await shareFile(blob, 'conquista-maisorquideas.png', text);
+};
+
+$('btn-download-achievement').onclick = async () => {
+  const canvas = $('achievement-canvas');
+  const blob = canvas._blob || (await new Promise((res) => canvas.toBlob(res, 'image/png')));
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'conquista-maisorquideas.png';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+
+// ---------- início ----------
+(async function init() {
+  try {
+    const cfg = await api('/api/config');
+    baseUrl = cfg.baseUrl;
+    plants = await api('/api/plants');
+    if (token) {
+      try { await enterApp(); return; }
+      catch (e) { token = null; localStorage.removeItem(TOKEN_KEY); }
+    }
+    show('screen-auth');
+  } catch (e) {
+    document.body.innerHTML = '<p style="padding:20px">Não consegui falar com o servidor do jogo. Tente de novo em instantes.</p>';
+  }
+})();

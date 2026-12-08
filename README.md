@@ -1,0 +1,163 @@
+# Desafio Mais Orquídeas — versão pública
+
+Jogo de cartas de cultivo de orquídeas para os clientes da Mais Orquídeas
+(Fase 1: Cattleyas). O jogador responde 15 perguntas de cultivo + 5 ataques
+de praga, desbloqueia as 5 cartas das Cattleyas clássicas, faz a planta
+mascote crescer de semente até florir e entra no ranking com os outros
+jogadores. Quem faz 100% pela primeira vez ganha o cupom de 15% de desconto (o cupom é criado
+na loja — o jogo só mostra a conquista, não aplica desconto no site).
+Jogar de novo e gabaritar outra vez não dá outro cupom: o prêmio vale só
+na primeira vez.
+
+> Esta é a versão pública, com login, progresso salvo no servidor e ranking
+> compartilhado. A versão de teste que roda dentro do Muse não tem link
+> público; esta aqui é a que vai para a hospedagem.
+
+## Rodar no seu computador
+
+Pré-requisito: Node.js 22.5 ou mais novo. Sem `DATABASE_URL` o banco é
+o SQLite embutido no Node — não precisa instalar nada além do Node.
+Com `DATABASE_URL` (produção, Postgres), o `npm install` instala o
+driver `pg`.
+
+```bash
+npm install   # não há dependências; só valida o projeto
+npm start     # abre em http://localhost:3000
+```
+
+Abrir no navegador: http://localhost:3000
+
+O banco de dados é criado sozinho na primeira execução, em
+`data/game.db`. Ele começa vazio — nenhum jogador de teste vem junto.
+
+Variáveis de ambiente:
+
+| Variável | O que faz | Padrão |
+|---|---|---|
+| `PORT` | Porta do servidor | `3000` |
+| `PUBLIC_BASE_URL` | Endereço público do jogo, usado nos links de "Indicar amigos" e de compartilhar | `http://localhost:PORT` |
+| `GAME_DB` | Caminho do arquivo SQLite | `./data/game.db` |
+| `DATABASE_URL` | Quando definido, o jogo usa um Postgres gerenciado (Neon/Supabase) em vez do SQLite local | — |
+
+## Como o jogo funciona
+
+- **Login:** nome completo + celular (WhatsApp com DDD) + senha. O celular
+  aceita 8 ou 9 dígitos depois do DDD e é normalizado sozinho (acrescenta
+  o 9 quando falta). Sem código de verificação.
+- **Partida:** 20 passos — 5 blocos de 3 perguntas, com um ataque de praga
+  entre cada bloco e o fungo no final. A cada 3 acertos desbloqueia uma
+  carta, na ordem: Helen Brown, Sweet Anniversary, Irene Finney, Pastoral
+  Innocence, Chia Lin. Quem erra vê a resposta certa e a explicação.
+- **Ataques de praga:** a tela mostra só "Ataque de praga!" e os sintomas.
+  O nome da praga nunca aparece antes da resposta — só na explicação
+  depois de responder. Ordem: cochonilha, pulgão, lesma, ácaro (pegadinha:
+  inseticida comum NÃO funciona) e fungo, o pior de todos.
+- **Mascote:** o jogador escolhe uma das 5 plantas. 5 estágios — semente,
+  mudinha, planta adulta, botão e flor. O botão aparece no estágio 4 e
+  abre em flor no 5. A flor tem a cor da planta escolhida (Pastoral branca,
+  Chia Lin vermelha, Sweet Anniversary rosa forte, Irene Finney rosa claro,
+  Helen Brown verde).
+- **Pontos:** acerto +10, carta desbloqueada +20, completar as 5 cartas +50,
+  florescer +100. Cronômetro de tempo decorrido (não é contagem regressiva).
+- **Ranking:** todos os jogadores, por acertos e, empatando, pelo menor
+  tempo. Botão "Ver o ranking" na tela inicial e na tela de resultado.
+  O ranking é contínuo: não tem prazo nem temporada, nunca zera, e o
+  reinício do servidor não apaga nada — em produção o banco é o Postgres
+  externo (Neon), então os dados sobrevivem a reinícios e deploys.
+- **Mapa das fases:** Fase 1 · Cattleyas com o progresso das cartas, e a
+  Fase 2 como mistério, só com "?".
+- **Compartilhar:** cada carta desbloqueada tem botão de compartilhar
+  ("Ganhei a carta ..."), a imagem de conquista tem nome, pontos, tempo,
+  mascote florida e o cupom de 15%, e o botão "Indicar amigos" compartilha
+  o link público do jogo.
+- **Jogar de novo:** pode jogar de novo quando quiser, quantas vezes
+  quiser — até quem já fez 100%. O ranking mostra só a melhor partida
+  de cada jogador, então jogar de novo não duplica ninguém no ranking.
+  O cupom de 15% vale só no primeiro gabarito: gabaritar de novo não
+  dá outro cupom.
+
+## Publicar (hospedagem)
+
+O jogo é um app Node.js com um arquivo SQLite. Qualquer hospedagem
+gratuita de Node serve. Exemplos:
+
+### Render (grátis, recomendado para começar)
+
+1. Suba esta pasta para um repositório no GitHub (ou GitLab/Bitbucket).
+2. No Render, crie **New → Web Service** e escolha o repositório — ou
+   **New → Blueprint**, que lê o `render.yaml` desta pasta e cria o
+   serviço com os comandos certos.
+3. **Build Command:** `npm install`
+4. **Start Command:** `npm start`
+5. Em **Environment**, adicione:
+   - `DATABASE_URL` = a string de conexão do Postgres no Neon (plano
+     grátis, sem cartão). É ela que faz os cadastros e o ranking
+     sobreviverem a reinícios e deploys.
+   - `PUBLIC_BASE_URL` = o endereço do serviço (ex.:
+     `https://desafio-maisorquideas.onrender.com`). Se não preencher, o
+     jogo usa o `RENDER_EXTERNAL_URL` que o Render injeta sozinho.
+   - A porta (`PORT`) o Render injeta sozinho — não precisa configurar.
+6. Deploy. O endereço do serviço é o link para mandar aos clientes.
+
+> Atenção, plano grátis do Render: o serviço "dorme" depois de um tempo
+> sem uso (a primeira abertura demora alguns segundos). O disco também é
+> apagado a cada deploy — por isso o jogo usa o Postgres do Neon
+> (`DATABASE_URL`) e não o SQLite local: com o Postgres, cadastros e
+> ranking ficam guardados fora do Render e não somem nunca. Sem
+> `DATABASE_URL` o jogo cai no SQLite local e os dados se perdem a cada
+> reinício/deploy.
+
+### Railway (grátis com créditos)
+
+1. Suba o repositório no GitHub.
+2. No Railway, **New Project → Deploy from GitHub**, escolha o repositório.
+3. Em **Variables**, adicione `PUBLIC_BASE_URL` com o endereço gerado
+   (o Railway mostra o domínio em Settings → Networking → Generate Domain).
+4. O Railway também apaga o disco no plano sem volume: para manter os
+   dados, adicione um **Volume** apontando para a pasta `data`.
+
+### Fly.io (grátis com limites)
+
+1. Instale o `flyctl` e rode `fly launch` dentro desta pasta.
+2. Crie um volume para os dados (`fly volumes create data --size 1`) e
+   ajuste o `fly.toml` para montar o volume em `/app/data`, com
+   `GAME_DB=/app/data/game.db`.
+3. Defina `PUBLIC_BASE_URL` com `fly secrets set PUBLIC_BASE_URL=https://<seu-app>.fly.dev`.
+
+### GoDaddy
+
+A hospedagem compartilhada comum (cPanel) **não** roda app Node.js. Só
+serve se o plano tiver suporte a Node.js (alguns planos "Hospedagem
+Linux com Node" ou VPS/dedicado têm). Se o plano do Felipe tiver, basta
+subir os arquivos, rodar `npm start` e apontar o domínio para a porta do
+app. Se não tiver, use uma das opções gratuitas acima.
+
+## Testes
+
+```bash
+node test/verify.js     # ponta a ponta: cadastro, partida, ranking, replay
+node test/postgres.js   # a mesma verificação, contra um Postgres (DATABASE_URL)
+```
+
+O teste sobe o servidor num banco temporário, cadastra duas jogadoras,
+joga uma partida perfeita (20/20, 450 pontos), confere as cartas, a
+mascote florida, o ranking, a regra de não jogar de novo e o texto de
+indicar amigos — e apaga tudo depois. Não toca no banco real.
+
+## Estrutura
+
+```
+server.js            servidor (Node puro; o banco é o SQLite local ou o
+                     Postgres, conforme DATABASE_URL)
+data.js              plantas, 15 perguntas, 5 pragas, pontos
+db.js                escolhe o backend: Postgres (DATABASE_URL) ou SQLite
+db-sqlite.js         banco SQLite local: jogadores, sessões, partidas, respostas
+db-pg.js             banco Postgres (Neon/Supabase): mesmas tabelas e regras
+public/
+  index.html         telas do jogo
+  app.js             lógica do navegador (login, jogo, ranking, compartilhar)
+  style.css          cores da marca (#f7eb43, #1e5175, #0d2e45)
+  assets/            fotos das 5 cartas + arte da marca
+test/verify.js       verificação de ponta a ponta (SQLite local)
+test/postgres.js     verificação de ponta a ponta contra um Postgres
+```

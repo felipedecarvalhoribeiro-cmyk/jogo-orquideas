@@ -1,0 +1,265 @@
+// Camada de dados — Postgres gerenciado (Neon/Supabase, plano grátis).
+// Backend de produção, usado quando DATABASE_URL está definido.
+// Mesma interface do db-sqlite.js; todas as funções são assíncronas
+// (o servidor usa `await` em todas as chamadas do banco).
+// O esquema é o mesmo do SQLite: jogadores, sessões, partidas,
+// respostas. Timestamps guardados como texto ISO (igual ao SQLite),
+// então as comparações de expiração se comportam do mesmo jeito.
+// O ranking é contínuo: melhor partida terminada de cada jogador,
+// por acertos e, empatando, pelo menor tempo. Sem temporadas.
+'use strict';
+
+const crypto = require('crypto');
+const { Pool } = require('pg');
+
+const DATABASE_URL = process.env.DATABASE_URL;
+// Neon e Supabase exigem SSL; a string de conexão deles já vem com
+// sslmode=require. Desliga só se a URL pedir sslmode=disable.
+const useSsl = !/sslmode=disable/i.test(DATABASE_URL || '');
+
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: useSsl ? { rejectUnauthorized: false } : false,
+  max: 5,
+});
+pool.on('error', (err) => console.error('[db] erro no pool do Postgres:', err.message));
+
+let initPromise = null;
+function ensureInit() {
+  if (!initPromise) {
+    initPromise = pool
+      .query(
+        `
+        CREATE TABLE IF NOT EXISTS players (
+          id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          name TEXT NOT NULL,
+          phone TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          mascot_plant_id TEXT,
+          unlocked_cards TEXT NOT NULL DEFAULT '[]',
+          completed_challenge INTEGER NOT NULL DEFAULT 0,
+          best_correct INTEGER NOT NULL DEFAULT 0,
+          best_time INTEGER,
+          best_points INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+          token TEXT PRIMARY KEY,
+          player_id INTEGER NOT NULL,
+          expires_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS runs (
+          id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          player_id INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'active',
+          started_at TEXT NOT NULL,
+          finished_at TEXT,
+          correct_count INTEGER NOT NULL DEFAULT 0,
+          elapsed_seconds INTEGER NOT NULL DEFAULT 0,
+          points INTEGER NOT NULL DEFAULT 0,
+          perfect INTEGER NOT NULL DEFAULT 0,
+          flowered INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS answers (
+          id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          run_id INTEGER NOT NULL,
+          step_index INTEGER NOT NULL,
+          option_index INTEGER NOT NULL,
+          correct INTEGER NOT NULL,
+          UNIQUE(run_id, step_index)
+        );
+        `
+      )
+      .catch((e) => {
+        initPromise = null;
+        throw e;
+      });
+  }
+  return initPromise;
+}
+
+// ---- telefone ----
+// Aceita 8 ou 9 dígitos depois do DDD. Normaliza: tira tudo que não é
+// número; se ficou DDD + 8 dígitos, acrescenta o 9. Ex.: (11) 8765-4321
+// vira 11987654321. O número normalizado é a chave do login.
+function normalizePhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 10) return digits.slice(0, 2) + '9' + digits.slice(2);
+  if (digits.length === 11) return digits;
+  return null;
+}
+
+// ---- senha ----
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  const [salt, hash] = String(stored).split(':');
+  if (!salt || !hash) return false;
+  const check = crypto.scryptSync(password, salt, 64).toString('hex');
+  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(check, 'hex'));
+}
+
+// ---- jogadores ----
+async function createPlayer(name, phone, password) {
+  await ensureInit();
+  const now = new Date().toISOString();
+  const { rows } = await pool.query(
+    'INSERT INTO players (name, phone, password_hash, created_at) VALUES ($1, $2, $3, $4) RETURNING *',
+    [name.trim(), phone, hashPassword(password), now]
+  );
+  return rows[0];
+}
+
+async function getPlayerById(id) {
+  await ensureInit();
+  const { rows } = await pool.query('SELECT * FROM players WHERE id = $1', [id]);
+  return rows[0] || null;
+}
+
+async function getPlayerByPhone(phone) {
+  await ensureInit();
+  const { rows } = await pool.query('SELECT * FROM players WHERE phone = $1', [phone]);
+  return rows[0] || null;
+}
+
+async function updatePlayer(id, fields) {
+  const keys = Object.keys(fields);
+  if (!keys.length) return;
+  await ensureInit();
+  const sets = keys.map((k, i) => `${k} = $${i + 1}`).join(', ');
+  await pool.query(`UPDATE players SET ${sets} WHERE id = $${keys.length + 1}`, [
+    ...keys.map((k) => fields[k]),
+    id,
+  ]);
+}
+
+// ---- sessões ----
+async function createSession(playerId) {
+  await ensureInit();
+  const token = crypto.randomBytes(32).toString('hex');
+  const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  await pool.query('INSERT INTO sessions (token, player_id, expires_at) VALUES ($1, $2, $3)', [
+    token,
+    playerId,
+    expires,
+  ]);
+  return token;
+}
+
+async function getPlayerByToken(token) {
+  if (!token) return null;
+  await ensureInit();
+  const { rows } = await pool.query(
+    'SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token = $1 AND s.expires_at > $2',
+    [token, new Date().toISOString()]
+  );
+  return rows[0] || null;
+}
+
+// ---- partidas ----
+async function getActiveRun(playerId) {
+  await ensureInit();
+  const { rows } = await pool.query(
+    "SELECT * FROM runs WHERE player_id = $1 AND status = 'active' ORDER BY id DESC LIMIT 1",
+    [playerId]
+  );
+  return rows[0] || null;
+}
+
+async function createRun(playerId) {
+  await ensureInit();
+  const now = new Date().toISOString();
+  const { rows } = await pool.query(
+    'INSERT INTO runs (player_id, started_at) VALUES ($1, $2) RETURNING *',
+    [playerId, now]
+  );
+  return rows[0];
+}
+
+async function getRunAnswers(runId) {
+  await ensureInit();
+  const { rows } = await pool.query(
+    'SELECT * FROM answers WHERE run_id = $1 ORDER BY step_index',
+    [runId]
+  );
+  return rows;
+}
+
+async function recordAnswer(runId, stepIndex, optionIndex, correct) {
+  await ensureInit();
+  await pool.query(
+    'INSERT INTO answers (run_id, step_index, option_index, correct) VALUES ($1, $2, $3, $4)',
+    [runId, stepIndex, optionIndex, correct ? 1 : 0]
+  );
+}
+
+async function updateRun(id, fields) {
+  const keys = Object.keys(fields);
+  if (!keys.length) return;
+  await ensureInit();
+  const sets = keys.map((k, i) => `${k} = $${i + 1}`).join(', ');
+  await pool.query(`UPDATE runs SET ${sets} WHERE id = $${keys.length + 1}`, [
+    ...keys.map((k) => fields[k]),
+    id,
+  ]);
+}
+
+async function countRuns(playerId) {
+  await ensureInit();
+  const { rows } = await pool.query('SELECT COUNT(*) AS n FROM runs WHERE player_id = $1', [
+    playerId,
+  ]);
+  return Number(rows[0].n);
+}
+
+// ---- ranking ----
+// Ranking contínuo: cada jogador entra com a sua melhor partida
+// terminada (mais acertos; empatando, o menor tempo).
+async function getRanking(limit = 100) {
+  await ensureInit();
+  const { rows } = await pool.query(
+    `SELECT player_id, name, correct, time, points, finished_at FROM (
+       SELECT r.player_id AS player_id, p.name AS name,
+              r.correct_count AS correct, r.elapsed_seconds AS time,
+              r.points AS points, r.finished_at AS finished_at,
+              ROW_NUMBER() OVER (
+                PARTITION BY r.player_id
+                ORDER BY r.correct_count DESC, r.elapsed_seconds ASC
+              ) AS rn
+       FROM runs r JOIN players p ON p.id = r.player_id
+       WHERE r.status = 'finished'
+     ) s WHERE rn = 1
+     ORDER BY correct DESC, time ASC LIMIT $1`,
+    [limit]
+  );
+  return rows;
+}
+
+async function close() {
+  await pool.end();
+}
+
+module.exports = {
+  pool,
+  close,
+  normalizePhone,
+  hashPassword,
+  verifyPassword,
+  createPlayer,
+  getPlayerById,
+  getPlayerByPhone,
+  updatePlayer,
+  createSession,
+  getPlayerByToken,
+  getActiveRun,
+  createRun,
+  getRunAnswers,
+  recordAnswer,
+  updateRun,
+  countRuns,
+  getRanking,
+};

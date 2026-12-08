@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Desafio Mais Orquídeas — Aprenda cultivando, colecionando cartas</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Entrada / cadastro -->
+  <section id="screen-auth" class="screen">
+    <div class="brand-header">
+      <img src="/assets/marca.jpg" alt="Mais Orquídeas">
+      <div class="brand-tag">#maisorquideas</div>
+    </div>
+    <h1>Desafio Mais Orquídeas 🌸</h1>
+    <p>Aprenda a cultivar orquídeas, responda, ganhe as cartas das Cattleyas clássicas e faça sua planta florescer. No final, um cupom de 15% de desconto!</p>
+    <div class="tabs">
+      <button id="tab-login" class="on" type="button">Entrar</button>
+      <button id="tab-register" type="button">Criar conta</button>
+    </div>
+    <div class="error" id="auth-error"></div>
+    <form id="auth-form">
+      <div id="field-name" style="display:none">
+        <label for="in-name">Nome completo</label>
+        <input id="in-name" type="text" placeholder="Ex.: Maria Aparecida" autocomplete="name">
+      </div>
+      <label for="in-phone">Celular (WhatsApp com DDD)</label>
+      <input id="in-phone" type="tel" placeholder="Ex.: 11 98765-4321" autocomplete="tel" inputmode="tel">
+      <label for="in-password">Senha</label>
+      <input id="in-password" type="password" placeholder="Sua senha" autocomplete="current-password">
+      <button class="btn-primary" type="submit" id="auth-submit">Entrar</button>
+    </form>
+    <p class="small">Seu progresso, suas cartas e sua mascote ficam salvos na sua conta. É só entrar com o mesmo número que tudo volta.</p>
+  </section>
+
+  <!-- Escolha da mascote -->
+  <section id="screen-mascot" class="screen">
+    <div class="brand-header">
+      <img src="/assets/marca.jpg" alt="Mais Orquídeas">
+    </div>
+    <h1>Escolha sua planta mascote 🌱</h1>
+    <p>Ela vai crescer com você: de semente até florir. A flor dela vai ter a cor da planta que você escolher.</p>
+    <div class="plant-grid" id="mascot-grid"></div>
+    <button class="btn-primary" id="mascot-confirm" type="button" disabled>Começar com essa planta</button>
+  </section>
+
+  <!-- Início -->
+  <section id="screen-home" class="screen">
+    <div class="brand-header">
+      <img src="/assets/marca.jpg" alt="Mais Orquídeas">
+      <div class="brand-tag">#maisorquideas</div>
+    </div>
+    <div class="card">
+      <div class="mascot-box" id="home-mascot"></div>
+      <div class="stage-name" id="home-stage" style="text-align:center"></div>
+      <div class="progress"><div id="home-progress" style="width:0%"></div></div>
+      <p style="text-align:center;margin:4px 0" id="home-cards-count"></p>
+    </div>
+    <button class="btn-primary" id="btn-play" type="button">▶ Jogar</button>
+    <button class="btn-secondary" id="btn-ranking" type="button">🏆 Ver o ranking</button>
+    <button class="btn-ghost" id="btn-refer" type="button">📣 Indicar amigos</button>
+
+    <h2>Mapa das fases</h2>
+    <div class="map">
+      <div class="map-node">
+        <b>Fase 1 · Cattleyas</b>
+        <p style="margin:6px 0 0" id="map-phase1">Você está aqui — 0 de 5 cartas</p>
+      </div>
+      <div class="map-connector"></div>
+      <div class="map-node next">
+        <div class="big-q">?</div>
+        <b>Fase 2 · Mistério</b>
+        <p style="margin:6px 0 0">Outra espécie, em breve. Aguarde!</p>
+      </div>
+    </div>
+
+    <h2>Suas cartas</h2>
+    <div class="plant-grid" id="collection-grid"></div>
+    <footer>Mais Orquídeas — aprenda cultivando, colecionando cartas.</footer>
+  </section>
+
+  <!-- Jogo -->
+  <section id="screen-game" class="screen">
+    <div class="topbar">
+      <span class="timer" id="game-timer">⏱ 0:00</span>
+      <span id="game-step">Pergunta 1 de 20</span>
+      <span class="points" id="game-points">0 pts</span>
+    </div>
+    <div id="game-pest-banner" class="pest-banner" style="display:none">⚠️ Ataque de praga!</div>
+    <div class="card">
+      <div class="card-name" id="game-card-name"></div>
+      <div class="question" id="game-question"></div>
+      <div id="game-options"></div>
+      <div class="feedback" id="game-feedback"></div>
+      <button class="btn-primary" id="game-next" type="button" style="display:none">Continuar</button>
+    </div>
+    <button class="btn-ghost" id="game-quit" type="button">Sair e continuar depois</button>
+  </section>
+
+  <!-- Carta desbloqueada -->
+  <section id="screen-unlock" class="screen">
+    <h1 class="result-big">🎉 Carta desbloqueada!</h1>
+    <div class="card" style="text-align:center">
+      <img class="unlock-photo" id="unlock-photo" alt="Carta desbloqueada">
+      <h2 id="unlock-name"></h2>
+      <p id="unlock-text"></p>
+    </div>
+    <button class="btn-primary" id="unlock-share" type="button">📣 Compartilhar carta</button>
+    <button class="btn-secondary" id="unlock-continue" type="button">Continuar jogando</button>
+  </section>
+
+  <!-- Resultado -->
+  <section id="screen-result" class="screen">
+    <h1 class="result-big" id="result-title">Você venceu!</h1>
+    <div class="card">
+      <p class="result-line" id="result-score"></p>
+      <p class="result-line" id="result-time"></p>
+      <p class="result-line" id="result-flower"></p>
+    </div>
+    <div id="result-achievement" style="display:none">
+      <h2>Sua imagem de conquista</h2>
+      <canvas id="achievement-canvas" width="1080" height="1350"></canvas>
+      <button class="btn-primary" id="btn-share-achievement" type="button">📣 Compartilhar imagem</button>
+      <button class="btn-secondary" id="btn-download-achievement" type="button">⬇ Baixar imagem</button>
+    </div>
+    <button class="btn-secondary" id="btn-result-ranking" type="button">🏆 Ver o ranking</button>
+    <button class="btn-ghost" id="btn-result-refer" type="button">📣 Indicar amigos</button>
+    <button class="btn-primary" id="btn-replay" type="button">🔁 Jogar de novo</button>
+    <button class="btn-secondary" id="btn-result-home" type="button">Voltar ao início</button>
+  </section>
+
+  <!-- Ranking -->
+  <section id="screen-ranking" class="screen">
+    <h1>🏆 Ranking</h1>
+    <p id="ranking-note">Quem acerta mais e em menos tempo fica na frente.</p>
+    <div id="ranking-list"></div>
+    <button class="btn-secondary" id="btn-ranking-back" type="button">Voltar</button>
+  </section>
+
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

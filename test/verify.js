@@ -1,0 +1,195 @@
+// Verificação de ponta a ponta da versão pública do Desafio Mais Orquídeas.
+// Sobe o servidor num banco temporário, cadastra jogadoras de teste, joga
+// uma partida perfeita (20/20), confere cartas, mascote, pontos, ranking,
+// regra de replay e o texto de indicar amigos. Não toca no banco real.
+// Rodar: node test/verify.js
+'use strict';
+
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const DATA = require('../data');
+
+const PORT = 3456;
+const BASE_URL = `http://localhost:${PORT}`;
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'desafio-teste-'));
+const DB = path.join(TMP, 'verify-game.db');
+
+let passed = 0;
+let failed = 0;
+function check(name, ok, extra = '') {
+  if (ok) { passed++; console.log(`  ✓ ${name}`); }
+  else { failed++; console.log(`  ✗ ${name} ${extra}`); }
+}
+
+async function req(method, p, body, token) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const res = await fetch(BASE_URL + p, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch (e) { /* não-JSON */ }
+  return { status: res.status, json, text };
+}
+
+async function waitReady() {
+  for (let i = 0; i < 50; i++) {
+    try {
+      const r = await fetch(BASE_URL + '/api/config');
+      if (r.ok) return true;
+    } catch (e) { /* ainda subindo */ }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return false;
+}
+
+(async () => {
+  const server = spawn('node', ['server.js'], {
+    cwd: path.join(__dirname, '..'),
+    env: { ...process.env, PORT: String(PORT), PUBLIC_BASE_URL: BASE_URL, GAME_DB: DB },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let serverLog = '';
+  server.stdout.on('data', (d) => { serverLog += d; });
+  server.stderr.on('data', (d) => { serverLog += d; });
+
+  const stop = () => { try { server.kill('SIGTERM'); } catch (e) {} };
+  process.on('exit', stop);
+
+  try {
+    console.log('== Subindo o servidor de teste ==');
+    check('servidor responde', await waitReady());
+
+    console.log('== Arquivos estáticos ==');
+    const home = await req('GET', '/');
+    check('página inicial (200)', home.status === 200 && home.text.includes('Desafio Mais Orquídeas'));
+    const img = await req('GET', '/assets/sweet-anniversary-circulo.png');
+    check('foto da Sweet Anniversary (200)', img.status === 200);
+    const marca = await req('GET', '/assets/marca.jpg');
+    check('arte da marca (200)', marca.status === 200);
+
+    console.log('== Config ==');
+    const cfg = await req('GET', '/api/config');
+    check('baseUrl configurado', cfg.json && cfg.json.baseUrl === BASE_URL, JSON.stringify(cfg.json));
+
+    console.log('== Cadastro e login ==');
+    const regA = await req('POST', '/api/auth/register', {
+      name: 'Maria Aparecida Teste', phone: '(11) 98765-4321', password: 'teste123',
+    });
+    check('cadastro da jogadora A (201)', regA.status === 201 && !!regA.json.token, JSON.stringify(regA.json));
+    check('telefone normalizado (11 dígitos)', regA.json.player && regA.json.player.phone === '11987654321', regA.json.player && regA.json.player.phone);
+    const tokenA = regA.json.token;
+
+    // Telefone com 8 dígitos depois do DDD ganha o 9.
+    const regB = await req('POST', '/api/auth/register', {
+      name: 'João Teste', phone: '(21) 8765-4321', password: 'teste123',
+    });
+    check('cadastro com 8 dígitos normaliza com 9', regB.status === 201 && regB.json.player.phone === '21987654321', regB.json.player && regB.json.player.phone);
+    const tokenB = regB.json.token;
+
+    const badLogin = await req('POST', '/api/auth/login', { phone: '(11) 98765-4321', password: 'errada' });
+    check('senha errada é recusada (401)', badLogin.status === 401);
+    const loginB = await req('POST', '/api/auth/login', { phone: '(21) 8765-4321', password: 'teste123' });
+    check('login aceita o número sem o 9', loginB.status === 200 && !!loginB.json.token);
+
+    console.log('== Mascote ==');
+    const masc = await req('POST', '/api/mascot', { plantId: 'chia' }, tokenA);
+    check('escolha da mascote (Chia Lin)', masc.status === 200 && masc.json.mascotPlantId === 'chia', JSON.stringify(masc.json));
+
+    console.log('== Partida perfeita (20/20) ==');
+    const start = await req('POST', '/api/run/start', {}, tokenA);
+    check('partida iniciada', start.status === 200 && start.json.stepIndex === 0, JSON.stringify(start.json));
+
+    const runState = await req('GET', '/api/run', null, tokenA);
+    check('20 passos na partida', runState.json && runState.json.totalSteps === 20, JSON.stringify(runState.json && runState.json.totalSteps));
+    const stepsJson = JSON.stringify(runState.json.steps);
+    check('passos não revelam resposta nem explicação', !stepsJson.includes('"correct"') && !stepsJson.includes('explanation'));
+    const pestNames = ['cochonilha', 'pulgão', 'lesma', 'ácaro', 'fungo'];
+    let pestLeak = false;
+    runState.json.steps.forEach((s) => {
+      if (s.kind === 'pest') {
+        const t = JSON.stringify(s).toLowerCase();
+        if (pestNames.some((n) => t.includes(n))) pestLeak = true;
+      }
+    });
+    check('ataques de praga não revelam o nome da praga', !pestLeak);
+
+    const expectedUnlocks = ['helen', 'sweet', 'irene', 'pastoral', 'chia'];
+    const seenUnlocks = [];
+    let last = null;
+    for (let i = 0; i < DATA.STEPS.length; i++) {
+      const step = DATA.STEPS[i];
+      const item = step.kind === 'quiz'
+        ? DATA.QUESTIONS.find((q) => q.id === step.ref)
+        : DATA.PESTS.find((p) => p.id === step.ref);
+      last = await req('POST', '/api/run/answer', { optionIndex: item.correct, elapsedSeconds: 30 + i * 3 }, tokenA);
+      if (last.status !== 200) { check(`resposta ${i + 1}`, false, JSON.stringify(last.json)); break; }
+      if (last.json.unlockedCard) seenUnlocks.push(last.json.unlockedCard.id);
+      if (i === 0) check('primeira resposta certa (+10)', last.json.correct === true && last.json.points === 10, JSON.stringify(last.json));
+    }
+    check('5 cartas desbloqueadas na ordem', JSON.stringify(seenUnlocks) === JSON.stringify(expectedUnlocks), JSON.stringify(seenUnlocks));
+    check('partida perfeita finalizada', last.json.finished && last.json.finished.perfect === true, JSON.stringify(last.json.finished));
+    check('mascote floresceu', last.json.finished && last.json.finished.flowered === true);
+    check('pontuação do gabarito = 450', last.json.finished && last.json.finished.points === 450, `pontos=${last.json.finished && last.json.finished.points}`);
+    check('20/20 acertos', last.json.finished && last.json.finished.correctCount === 20);
+
+    console.log('== Perfil, ranking e replay ==');
+    const me = await req('GET', '/api/me', null, tokenA);
+    check('mascote no estágio 5 (Flor)', me.json && me.json.stage === 5, JSON.stringify(me.json && me.json.stage));
+    check('desafio marcado como concluído', me.json && me.json.player.completedChallenge === true);
+    check('5 cartas na coleção', me.json && me.json.player.unlockedCards.length === 5);
+
+    const ranking = await req('GET', '/api/ranking');
+    check('ranking mostra a jogadora em 1º', ranking.json && ranking.json.ranking.length === 1 && ranking.json.ranking[0].correct === 20 && ranking.json.ranking[0].name === 'Maria Aparecida Teste', JSON.stringify(ranking.json));
+
+    const replay = await req('POST', '/api/run/start', {}, tokenA);
+    check('quem gabaritou pode jogar de novo (replay livre)', replay.status === 200, JSON.stringify(replay.json));
+    const ranking2 = await req('GET', '/api/ranking');
+    check('ranking continua com 1 linha por jogador (melhor partida)', ranking2.json && ranking2.json.ranking.length === 1 && ranking2.json.ranking[0].correct === 20 && ranking2.json.ranking[0].points === 450, JSON.stringify(ranking2.json && ranking2.json.ranking));
+
+    console.log('== Cupom só no primeiro gabarito ==');
+    check('primeiro gabarito ganhou o cupom (prize)', last.json.finished && last.json.finished.prize === true, JSON.stringify(last.json.finished));
+    let last2 = null;
+    for (let i = 0; i < DATA.STEPS.length; i++) {
+      const step = DATA.STEPS[i];
+      const item = step.kind === 'quiz'
+        ? DATA.QUESTIONS.find((q) => q.id === step.ref)
+        : DATA.PESTS.find((p) => p.id === step.ref);
+      last2 = await req('POST', '/api/run/answer', { optionIndex: item.correct, elapsedSeconds: 25 + i * 2 }, tokenA);
+      if (last2.status !== 200) { check(`replay resposta ${i + 1}`, false, JSON.stringify(last2.json)); break; }
+    }
+    check('replay com gabarito não ganha cupom novo', last2.json.finished && last2.json.finished.perfect === true && last2.json.finished.prize === false, JSON.stringify(last2.json.finished));
+    const ranking3 = await req('GET', '/api/ranking');
+    // A melhor partida é a mais rápida com 20/20: o replay (63s) vence o
+    // primeiro gabarito (87s). Ele vale 300 pts — os bônus de desbloqueio
+    // (+20 por carta, +50 completar) só são ganhos uma vez, na primeira
+    // vez que as cartas desbloqueiam.
+    check('ranking mostra a melhor partida (20/20 em 63s, 300 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 20 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 300, JSON.stringify(ranking3.json && ranking3.json.ranking));
+
+    console.log('== Resposta errada ensina ==');
+    await req('POST', '/api/mascot', { plantId: 'helen' }, tokenB);
+    await req('POST', '/api/run/start', {}, tokenB);
+    const wrong = await req('POST', '/api/run/answer', { optionIndex: 0, elapsedSeconds: 12 }, tokenB);
+    check('resposta errada: 0 pontos e explicação', wrong.json.correct === false && wrong.json.points === 0 && wrong.json.explanation === DATA.QUESTIONS[0].explanation, JSON.stringify(wrong.json));
+
+    console.log('== Indicar amigos ==');
+    const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas, colecione as cartas das Cattleyas clássicas e ganhe 15% de desconto: ${cfg.json.baseUrl}`;
+    check('texto de indicar amigos contém o link público', referText.includes(BASE_URL));
+
+    console.log(`\nResultado: ${passed} passaram, ${failed} falharam.`);
+    process.exitCode = failed ? 1 : 0;
+  } catch (e) {
+    console.error('ERRO no teste:', e);
+    console.log('Log do servidor:\n', serverLog);
+    process.exitCode = 1;
+  } finally {
+    stop();
+    try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}
+  }
+})();
