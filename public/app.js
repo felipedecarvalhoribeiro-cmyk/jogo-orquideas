@@ -426,6 +426,7 @@ function showUnlock(plant, res) {
     stepIndex = res.stepIndex;
     renderStep();
     show('screen-game');
+    startTimer();
   };
   stopTimerKeep();
   show('screen-unlock');
