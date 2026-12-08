@@ -102,6 +102,28 @@ async function waitReady() {
     const masc = await req('POST', '/api/mascot', { plantId: 'chia' }, tokenA);
     check('escolha da mascote (Chia Lin)', masc.status === 200 && masc.json.mascotPlantId === 'chia', JSON.stringify(masc.json));
 
+    console.log('== Orquidário (cuidados) ==');
+    const me0 = await req('GET', '/api/me', null, tokenA);
+    check('orquidário começa saudável', me0.json && me0.json.garden && me0.json.garden.state === 'healthy' && me0.json.garden.canWater && me0.json.garden.canFeed, JSON.stringify(me0.json && me0.json.garden));
+    const water = await req('POST', '/api/garden/water', {}, tokenA);
+    check('regar funciona', water.status === 200 && water.json.garden && water.json.garden.wateredToday === true && water.json.garden.canWater === false, JSON.stringify(water.json));
+    const water2 = await req('POST', '/api/garden/water', {}, tokenA);
+    check('regar 2x no mesmo dia é recusado', water2.status === 400, JSON.stringify(water2.json));
+    const feed = await req('POST', '/api/garden/feed', {}, tokenA);
+    check('adubar funciona', feed.status === 200 && feed.json.garden && feed.json.garden.fedToday === true && feed.json.garden.canFeed === false, JSON.stringify(feed.json));
+    const plantsList = await req('GET', '/api/plants');
+    const byId = {};
+    (plantsList.json || []).forEach((p) => { byId[p.id] = p; });
+    check('plantas com arte real têm 5 estágios', byId.irene && byId.irene.stages && byId.irene.stages.length === 5 && byId.helen && byId.helen.stages && byId.helen.stages.length === 5 && byId.pastoral && byId.pastoral.stages && byId.pastoral.stages.length === 5 && byId.sweet && byId.sweet.stages && byId.sweet.stages.length === 5, JSON.stringify((plantsList.json || []).map((p) => [p.id, p.stages && p.stages.length])));
+    check('chia (sem arte ainda) usa SVG', byId.chia && !byId.chia.stages);
+    check('irene tem murchinha e morta', byId.irene && byId.irene.wilted === '/assets/irene-murchinha.png' && byId.irene.dead === '/assets/irene-morta.png');
+    check('helen, pastoral e sweet têm morta', byId.helen && byId.helen.dead === '/assets/helen-morta.png' && byId.pastoral && byId.pastoral.dead === '/assets/pastoral-morta.png' && byId.sweet && byId.sweet.dead === '/assets/sweet-morta.png');
+    check('sweet tem saudável', byId.sweet && byId.sweet.healthy === '/assets/sweet-saudavel.png');
+    const stageImg = await req('GET', '/assets/irene-flor.png');
+    check('foto do estágio flor da Irene (200)', stageImg.status === 200);
+    const deadImg = await req('GET', '/assets/helen-morta.png');
+    check('foto da planta morta da Helen (200)', deadImg.status === 200);
+
     console.log('== Partida perfeita (20/20) ==');
     const start = await req('POST', '/api/run/start', {}, tokenA);
     check('partida iniciada', start.status === 200 && start.json.stepIndex === 0, JSON.stringify(start.json));
@@ -185,6 +207,32 @@ async function waitReady() {
     // (+20 por carta, +50 completar) só são ganhos uma vez, na primeira
     // vez que as cartas desbloqueiam.
     check('ranking mostra a melhor partida (20/20 em 63s, 300 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 20 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 300, JSON.stringify(ranking3.json && ranking3.json.ranking));
+
+    console.log('== Orquidário: planta morre sem cuidado, e volta jogando ==');
+    const { DatabaseSync } = require('node:sqlite');
+    const testDb = new DatabaseSync(DB);
+    const fortyDaysAgo = new Date(Date.now() - 40 * 86400000).toISOString();
+    testDb.prepare("UPDATE players SET garden_plant_at = ?, garden_watered_at = NULL, garden_fed_at = NULL, garden_log = '[]', garden_dead = 0 WHERE id = ?").run(fortyDaysAgo, regA.json.player.id);
+    testDb.close();
+    const meDead = await req('GET', '/api/me', null, tokenA);
+    check('sem cuidado por 40 dias a planta morre', meDead.json && meDead.json.garden && meDead.json.garden.state === 'dead', JSON.stringify(meDead.json && meDead.json.garden));
+    const waterDead = await req('POST', '/api/garden/water', {}, tokenA);
+    check('planta morta não aceita rega', waterDead.status === 400, JSON.stringify(waterDead.json));
+    // Terminar uma partida ganha um vaso novo.
+    const start3 = await req('POST', '/api/run/start', {}, tokenA);
+    let last3 = null;
+    for (let i = 0; i < DATA.STEPS.length; i++) {
+      const step = DATA.STEPS[i];
+      const item = step.kind === 'quiz'
+        ? DATA.QUESTIONS.find((q) => q.id === step.ref)
+        : DATA.PESTS.find((p) => p.id === step.ref);
+      const ci = DATA.presentedOptions(item, start3.json.runId, i).correctIndex;
+      last3 = await req('POST', '/api/run/answer', { optionIndex: ci, elapsedSeconds: 20 + i }, tokenA);
+      if (last3.status !== 200) { check(`nova partida resposta ${i + 1}`, false, JSON.stringify(last3.json)); break; }
+    }
+    check('terceira partida terminada', last3.json && last3.json.finished && last3.json.finished.perfect === true);
+    const meNew = await req('GET', '/api/me', null, tokenA);
+    check('terminar a fase ganha um vaso novo (saudável)', meNew.json && meNew.json.garden && meNew.json.garden.state === 'healthy', JSON.stringify(meNew.json && meNew.json.garden));
 
     console.log('== Resposta errada ensina ==');
     await req('POST', '/api/mascot', { plantId: 'helen' }, tokenB);

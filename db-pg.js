@@ -45,8 +45,19 @@ function ensureInit() {
           best_correct INTEGER NOT NULL DEFAULT 0,
           best_time INTEGER,
           best_points INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL
+          created_at TEXT NOT NULL,
+          garden_watered_at TEXT,
+          garden_fed_at TEXT,
+          garden_plant_at TEXT,
+          garden_dead INTEGER NOT NULL DEFAULT 0,
+          garden_log TEXT NOT NULL DEFAULT '[]'
         );
+        -- Migração: bancos criados antes do orquidário ganham as colunas.
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_watered_at TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_fed_at TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_plant_at TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_dead INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_log TEXT NOT NULL DEFAULT '[]';
         CREATE TABLE IF NOT EXISTS sessions (
           token TEXT PRIMARY KEY,
           player_id INTEGER NOT NULL,

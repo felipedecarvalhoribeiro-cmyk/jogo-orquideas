@@ -16,6 +16,16 @@ const PLANTS = [
     flowerColor: '#7cb342',
     lipColor: '#ad1457',
     stageOrder: 1,
+    // Arte real do Mestre: a planta crescendo de semente até flor.
+    stages: [
+      '/assets/helen-semente.png',
+      '/assets/helen-mudinha.png',
+      '/assets/helen-adulta.png',
+      '/assets/helen-botao.png',
+      '/assets/helen-flor.png',
+    ],
+    healthy: '/assets/helen-saudavel.png',
+    dead: '/assets/helen-morta.png',
   },
   {
     id: 'sweet',
@@ -25,6 +35,16 @@ const PLANTS = [
     flowerColor: '#d81b60',
     lipColor: '#8e0047',
     stageOrder: 2,
+    // Arte real do Mestre: a planta crescendo de semente até flor.
+    stages: [
+      '/assets/sweet-semente.png',
+      '/assets/sweet-mudinha.png',
+      '/assets/sweet-adulta.png',
+      '/assets/sweet-botao.png',
+      '/assets/sweet-flor.png',
+    ],
+    healthy: '/assets/sweet-saudavel.png',
+    dead: '/assets/sweet-morta.png',
   },
   {
     id: 'irene',
@@ -34,6 +54,16 @@ const PLANTS = [
     flowerColor: '#f48fb1',
     lipColor: '#c2185b',
     stageOrder: 3,
+    // Arte real do Mestre: a planta crescendo de semente até flor.
+    stages: [
+      '/assets/irene-semente.png',
+      '/assets/irene-mudinha.png',
+      '/assets/irene-adulta.png',
+      '/assets/irene-botao.png',
+      '/assets/irene-flor.png',
+    ],
+    wilted: '/assets/irene-murchinha.png',
+    dead: '/assets/irene-morta.png',
   },
   {
     id: 'pastoral',
@@ -43,6 +73,17 @@ const PLANTS = [
     flowerColor: '#ffffff',
     lipColor: '#f2d06b',
     stageOrder: 4,
+    // Arte real do Mestre: a planta crescendo de semente até flor.
+    // (A tira veio com 6 plantas — uma adulta grande extra foi descartada.)
+    stages: [
+      '/assets/pastoral-semente.png',
+      '/assets/pastoral-mudinha.png',
+      '/assets/pastoral-adulta.png',
+      '/assets/pastoral-botao.png',
+      '/assets/pastoral-flor.png',
+    ],
+    healthy: '/assets/pastoral-saudavel.png',
+    dead: '/assets/pastoral-morta.png',
   },
   {
     id: 'chia',

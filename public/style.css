@@ -83,6 +83,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .mascot-box { text-align: center; padding: 8px 0; }
 .mascot-box svg { width: 190px; height: 190px; }
+.mascot-box img.garden-img { width: 200px; max-height: 260px; object-fit: contain; }
+.garden-care { display: flex; gap: 10px; justify-content: center; margin: 8px 0; }
+.garden-care button { flex: 1; max-width: 160px; }
+.garden-dead { text-align: center; color: #ff8a65; font-weight: 700; margin: 4px 0; }
 .stage-name { font-size: 19px; font-weight: 700; color: var(--yellow); margin-top: 4px; }
 
 .progress { height: 12px; background: #0a2536; border-radius: 8px; overflow: hidden; margin: 8px 0; }

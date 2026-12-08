@@ -220,11 +220,63 @@ $('mascot-confirm').onclick = async () => {
 
 function plantById(id) { return plants.find((p) => p.id === id); }
 
+// ---------- planta do orquidário virtual ----------
+// A planta do jogo: usa a arte real do Mestre (foto por estágio) quando
+// a planta tem, senão a ilustração SVG na cor da flor. O estado do
+// orquidário manda na imagem: morta mostra a planta morta, murchinha a
+// murcha, florida no orquidário mostra a flor; senão, o estágio do desafio.
+function gardenPlantHTML(plant, stage, garden) {
+  if (plant && garden) {
+    if (garden.state === 'dead' && plant.dead) return `<img class="garden-img" src="${plant.dead}" alt="Orquídea morta">`;
+    if (garden.state === 'wilted' && plant.wilted) return `<img class="garden-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
+    if (garden.state === 'flowered' && plant.stages) return `<img class="garden-img" src="${plant.stages[4]}" alt="Orquídea florida no orquidário">`;
+    if (plant.stages) return `<img class="garden-img" src="${plant.stages[stage - 1]}" alt="Orquídea do seu orquidário virtual">`;
+  }
+  return mascotSVG(stage, plant);
+}
+
+function gardenStatusText(g) {
+  if (!g) return '';
+  if (g.state === 'dead') return 'A planta morreu por falta de cuidado.';
+  if (g.state === 'wilted') return 'Sua orquídea está murchinha! Regue e adube para ela se recuperar.';
+  if (g.state === 'flowered') return 'Sua orquídea floresceu no orquidário! 🌸';
+  if (g.streak > 0) return `Cuidando há ${g.streak} semana${g.streak > 1 ? 's' : ''} seguida${g.streak > 1 ? 's' : ''} — ${4 - g.streak} para florir!`;
+  if (g.daysSinceCare === 0) return 'Cuide da sua orquídea toda semana: regue e adube.';
+  return `Último cuidado há ${g.daysSinceCare} dia${g.daysSinceCare > 1 ? 's' : ''}.`;
+}
+
+function renderGarden(g) {
+  const dead = g && g.state === 'dead';
+  $('garden-dead').style.display = dead ? 'block' : 'none';
+  $('garden-status').textContent = gardenStatusText(g);
+  $('garden-care').style.display = dead ? 'none' : 'flex';
+  if (g) {
+    $('btn-water').disabled = !g.canWater;
+    $('btn-feed').disabled = !g.canFeed;
+    $('btn-water').textContent = g.wateredToday ? '💧 Regada hoje ✓' : '💧 Regar';
+    $('btn-feed').textContent = g.fedToday ? '🌿 Adubada hoje ✓' : '🌿 Adubar';
+  }
+}
+
+async function gardenCare(kind) {
+  try {
+    const data = await api(kind === 'w' ? '/api/garden/water' : '/api/garden/feed', { method: 'POST' });
+    me.garden = data.garden;
+    renderHome();
+  } catch (ex) { alert(ex.message); }
+}
+$('btn-water').onclick = () => gardenCare('w');
+$('btn-feed').onclick = () => gardenCare('f');
+
 function renderHome() {
   const p = me.player;
   const plant = plantById(p.mascotPlantId);
-  $('home-mascot').innerHTML = mascotSVG(me.stage, plant);
-  $('home-stage').textContent = `Seu orquidário: ${me.stageName}` + (plant ? ` — ${plant.short}` : '');
+  const g = me.garden;
+  $('home-mascot').innerHTML = gardenPlantHTML(plant, me.stage, g);
+  // A identificação só aparece no vaso quando a planta floresce no orquidário.
+  const label = g && g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
+  $('home-stage').textContent = `Seu orquidário: ${me.stageName} — ${label}`;
+  renderGarden(g);
   const unlocked = p.unlockedCards.length;
   $('home-progress').style.width = `${(unlocked / 5) * 100}%`;
   $('home-cards-count').textContent = `${unlocked} de 5 cartas desbloqueadas`;

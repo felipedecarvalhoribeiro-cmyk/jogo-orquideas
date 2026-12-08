@@ -30,7 +30,12 @@ db.exec(`
     best_correct INTEGER NOT NULL DEFAULT 0,
     best_time INTEGER,
     best_points INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    garden_watered_at TEXT,
+    garden_fed_at TEXT,
+    garden_plant_at TEXT,
+    garden_dead INTEGER NOT NULL DEFAULT 0,
+    garden_log TEXT NOT NULL DEFAULT '[]'
   );
   CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
@@ -58,6 +63,23 @@ db.exec(`
     UNIQUE(run_id, step_index)
   );
 `);
+
+// Migração: bancos criados antes do orquidário ganham as colunas.
+// (o SQLite embutido não aceita ADD COLUMN IF NOT EXISTS, então
+// verifica antes com PRAGMA table_info.)
+{
+  const cols = db.prepare('PRAGMA table_info(players)').all().map((r) => r.name);
+  const gardenCols = [
+    ['garden_watered_at', 'TEXT'],
+    ['garden_fed_at', 'TEXT'],
+    ['garden_plant_at', 'TEXT'],
+    ['garden_dead', 'INTEGER NOT NULL DEFAULT 0'],
+    ['garden_log', "TEXT NOT NULL DEFAULT '[]'"],
+  ];
+  for (const [name, type] of gardenCols) {
+    if (!cols.includes(name)) db.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);
+  }
+}
 
 // ---- telefone ----
 // Aceita 8 ou 9 dígitos depois do DDD. Normaliza: tira tudo que não é

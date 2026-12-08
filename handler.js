@@ -84,6 +84,70 @@ function plantById(id) {
   return PLANTS.find((p) => p.id === id) || null;
 }
 
+// ---------- orquidário virtual (cuidados semanais) ----------
+// Regras do plano (Mestre, 2026-12-08):
+// - a planta precisa de água e adubo; sem cuidar por 1 semana ela murcha
+//   (aviso), sem cuidar por 4 semanas ela morre.
+// - regando e adubando 4 semanas seguidas, ela floresce no orquidário —
+//   aí a identificação (o nome) aparece no vaso.
+// - planta morta não volta: só jogando a fase de novo se ganha outro vaso.
+// O registro de cuidados (garden_log) guarda {t:'w'|'f', d:'AAAA-MM-DD'}.
+// Semana = bloco de 7 dias desde a época Unix (consistente nos dois lados).
+function weekNum(d) {
+  return Math.floor(new Date(d).getTime() / (7 * 24 * 3600 * 1000));
+}
+
+function gardenStreak(log) {
+  const weeks = {};
+  for (const e of log || []) {
+    const wn = weekNum(e.d + 'T00:00:00Z');
+    weeks[wn] = weeks[wn] || {};
+    weeks[wn][e.t] = true;
+  }
+  const done = Object.keys(weeks).map(Number).filter((wn) => weeks[wn].w && weeks[wn].f);
+  if (!done.length) return 0;
+  let wn = Math.max(...done);
+  let streak = 0;
+  while (weeks[wn] && weeks[wn].w && weeks[wn].f) {
+    streak += 1;
+    wn -= 1;
+  }
+  return streak;
+}
+
+function gardenState(player) {
+  if (!player.mascot_plant_id) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  let log = [];
+  try {
+    log = JSON.parse(player.garden_log || '[]');
+  } catch (e) {
+    log = [];
+  }
+  const wateredToday = log.some((e) => e.t === 'w' && e.d === today);
+  const fedToday = log.some((e) => e.t === 'f' && e.d === today);
+  const base = { streak: gardenStreak(log), canWater: false, canFeed: false, wateredToday, fedToday };
+  if (player.garden_dead) return { ...base, state: 'dead', daysSinceCare: null };
+  const times = [player.garden_watered_at, player.garden_fed_at, player.garden_plant_at]
+    .filter(Boolean)
+    .map((s) => new Date(s).getTime());
+  if (!times.length) return { ...base, state: 'healthy', daysSinceCare: 0, canWater: !wateredToday, canFeed: !fedToday };
+  const days = Math.floor((Date.now() - Math.max(...times)) / 86400000);
+  if (days > 28) return { ...base, state: 'dead', daysSinceCare: days };
+  if (days > 7) return { ...base, state: 'wilted', daysSinceCare: days, canWater: !wateredToday, canFeed: !fedToday };
+  if (base.streak >= 4) return { ...base, state: 'flowered', daysSinceCare: days, canWater: !wateredToday, canFeed: !fedToday };
+  return { ...base, state: 'healthy', daysSinceCare: days, canWater: !wateredToday, canFeed: !fedToday };
+}
+
+// Se a planta passou de 4 semanas sem cuidado, marca como morta no banco.
+async function refreshGarden(player) {
+  const g = gardenState(player);
+  if (g && g.state === 'dead' && !player.garden_dead) {
+    await store.updatePlayer(player.id, { garden_dead: 1 });
+  }
+  return g;
+}
+
 // Estágio da mascote: 1 semente, 2 mudinha, 3 adulta, 4 botão, 5 flor.
 // Um estágio a cada 3 acertos; a flor só no gabarito (15 certas + pragas).
 function mascotStage(player, activeRun) {
@@ -140,6 +204,10 @@ async function handleApi(req, res, pathname) {
         photo: p.photo,
         flowerColor: p.flowerColor,
         lipColor: p.lipColor,
+        stages: p.stages || null,
+        wilted: p.wilted || null,
+        dead: p.dead || null,
+        healthy: p.healthy || null,
       }))
     );
   }
@@ -208,10 +276,12 @@ async function handleApi(req, res, pathname) {
   // Meu perfil + progresso.
   if (req.method === 'GET' && pathname === '/api/me') {
     const activeRun = await store.getActiveRun(player.id);
+    const garden = await refreshGarden(player);
     return sendJson(res, 200, {
       player: publicPlayer(player),
       stage: mascotStage(player, activeRun),
       stageName: STAGE_NAMES[mascotStage(player, activeRun) - 1],
+      garden,
       activeRun: activeRun
         ? {
             id: activeRun.id,
@@ -232,8 +302,47 @@ async function handleApi(req, res, pathname) {
     if (player.mascot_plant_id && await store.countRuns(player.id) > 0) {
       return sendJson(res, 400, { error: 'A planta do orquidário já foi escolhida.' });
     }
-    await store.updatePlayer(player.id, { mascot_plant_id: plant.id });
+    await store.updatePlayer(player.id, {
+      mascot_plant_id: plant.id,
+      garden_plant_at: new Date().toISOString(),
+      garden_dead: 0,
+      garden_watered_at: null,
+      garden_fed_at: null,
+      garden_log: '[]',
+    });
     return sendJson(res, 200, { ok: true, mascotPlantId: plant.id });
+  }
+
+  // Cuidar da planta do orquidário: regar ou adubar (1x por dia cada).
+  if (req.method === 'POST' && (pathname === '/api/garden/water' || pathname === '/api/garden/feed')) {
+    const kind = pathname.endsWith('/water') ? 'w' : 'f';
+    if (!player.mascot_plant_id) {
+      return sendJson(res, 400, { error: 'Escolha a planta do seu orquidário virtual primeiro.' });
+    }
+    const g = await refreshGarden(player);
+    if (g.state === 'dead') {
+      return sendJson(res, 400, { error: 'A planta morreu. Jogue de novo para ganhar outra orquídea.' });
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    let log = [];
+    try {
+      log = JSON.parse(player.garden_log || '[]');
+    } catch (e) {
+      log = [];
+    }
+    if (log.some((e) => e.t === kind && e.d === today)) {
+      return sendJson(res, 400, {
+        error: kind === 'w' ? 'Você já regou hoje. Volte amanhã!' : 'Você já adubou hoje. Volte amanhã!',
+      });
+    }
+    log.push({ t: kind, d: today });
+    const now = new Date().toISOString();
+    const fields = { garden_log: JSON.stringify(log) };
+    if (kind === 'w') fields.garden_watered_at = now;
+    else fields.garden_fed_at = now;
+    await store.updatePlayer(player.id, fields);
+    const fresh = await store.getPlayerById(player.id);
+    return sendJson(res, 200, { ok: true, garden: gardenState(fresh) });
   }
 
   // Começar (ou continuar) uma partida. Replay livre: pode jogar de
@@ -347,6 +456,16 @@ async function handleApi(req, res, pathname) {
         });
       }
       if (perfect) await store.updatePlayer(player.id, { completed_challenge: 1 });
+      // Planta morta no orquidário: terminar a fase ganha um vaso novo.
+      if (fresh.garden_dead) {
+        await store.updatePlayer(player.id, {
+          garden_dead: 0,
+          garden_plant_at: new Date().toISOString(),
+          garden_watered_at: null,
+          garden_fed_at: null,
+          garden_log: '[]',
+        });
+      }
       finished = {
         perfect,
         flowered: !!flowered,
