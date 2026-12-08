@@ -231,6 +231,7 @@ function renderHome() {
   $('map-phase1').textContent = p.completedChallenge
     ? 'Concluída! Você venceu a Fase 1 🎉'
     : `Você está aqui — ${unlocked} de 5 cartas`;
+  renderMap(p, unlocked);
   $('btn-play').textContent = me.activeRun ? '▶ Continuar jogando' : '▶ Jogar';
 
   const grid = $('collection-grid');
@@ -250,6 +251,43 @@ function renderHome() {
 }
 
 $('btn-play').onclick = startGame;
+
+// ---------- mapa das fases (caminho sinuoso, estilo Candy Crush) ----------
+// Uma parada por carta, na ordem de desbloqueio, ziguezagueando pelo
+// caminho; a próxima carta traz o marcador "Você está aqui" e as que
+// faltam ficam trancadas e esfumaçadas. A Fase 2 é a última parada.
+const MAP_ORDER = ['helen', 'sweet', 'irene', 'pastoral', 'chia'];
+const MAP_SIDES = ['left', 'right', 'left', 'right', 'center'];
+
+function renderMap(p, unlocked) {
+  const nextIndex = p.completedChallenge ? -1 : unlocked;
+  let html = '';
+  MAP_ORDER.forEach((id, i) => {
+    const pl = plantById(id);
+    if (!pl) return;
+    const has = p.unlockedCards.includes(id);
+    const isNext = i === nextIndex;
+    html += `<div class="path-stop pos-${MAP_SIDES[i]}${has ? '' : ' locked'}">
+      <div class="path-stop-inner">
+        ${isNext ? '<div class="path-here">📍 Você está aqui</div>' : ''}
+        ${has
+          ? `<div class="path-node"><img src="${pl.photo}" alt="${escapeHtml(pl.name)}"><span class="path-num">${i + 1}</span></div>
+             <div class="path-label">${escapeHtml(pl.short)}</div>`
+          : `<div class="path-node locked${isNext ? ' next' : ''}"><span class="lock">🔒</span><span class="path-num">${i + 1}</span></div>
+             <div class="path-label">Carta secreta</div>`}
+      </div>
+    </div>`;
+  });
+  html += `<div class="path-stop pos-center locked">
+    <div class="path-stop-inner">
+      ${p.completedChallenge ? '<div class="path-here">📍 Você está aqui</div>' : ''}
+      <div class="path-node locked fase2"><span class="big-q">?</span></div>
+      <div class="path-label">Fase 2 · Mistério</div>
+      <div class="path-sub">Outra espécie, em breve</div>
+    </div>
+  </div>`;
+  $('map-path').innerHTML = html;
+}
 $('btn-ranking').onclick = () => renderRanking('screen-home');
 $('btn-refer').onclick = referFriends;
 $('btn-result-ranking').onclick = () => renderRanking('screen-result');

@@ -64,8 +64,11 @@ Variáveis de ambiente:
   O ranking é contínuo: não tem prazo nem temporada, nunca zera, e o
   reinício do servidor não apaga nada — em produção o banco é o Postgres
   externo (Neon), então os dados sobrevivem a reinícios e deploys.
-- **Mapa das fases:** Fase 1 · Cattleyas com o progresso das cartas, e a
-  Fase 2 como mistério, só com "?".
+- **Mapa das fases:** um caminho sinuoso estilo Candy Crush na tela inicial:
+  5 paradas, uma por carta na ordem de desbloqueio, ziguezagueando pela
+  trilha pontilhada — foto da carta quando desbloqueada, 🔒 "Carta
+  secreta" nas que faltam, e o marcador "📍 Você está aqui" na próxima
+  carta a desbloquear. A Fase 2 é a última parada do caminho, só com "?".
 - **Compartilhar:** cada carta desbloqueada tem botão de compartilhar
   ("Ganhei a carta ..."), a imagem de conquista tem nome, pontos, tempo,
   mascote florida e o cupom de 15%, e o botão "Indicar amigos" compartilha
