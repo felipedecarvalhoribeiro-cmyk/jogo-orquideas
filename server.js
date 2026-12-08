@@ -210,7 +210,7 @@ async function handleApi(req, res, pathname) {
       activeRun: activeRun
         ? {
             id: activeRun.id,
-            stepIndex: await store.getRunAnswers(activeRun.id).length,
+            stepIndex: (await store.getRunAnswers(activeRun.id)).length,
             correctCount: activeRun.correct_count,
             points: activeRun.points,
             elapsedSeconds: activeRun.elapsed_seconds,
@@ -240,7 +240,7 @@ async function handleApi(req, res, pathname) {
     }
     let run = await store.getActiveRun(player.id);
     if (!run) run = await store.createRun(player.id);
-    const stepIndex = await store.getRunAnswers(run.id).length;
+    const stepIndex = (await store.getRunAnswers(run.id)).length;
     return sendJson(res, 200, {
       runId: run.id,
       stepIndex,

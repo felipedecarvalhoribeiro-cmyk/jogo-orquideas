@@ -13,9 +13,13 @@ const crypto = require('crypto');
 const { Pool } = require('pg');
 
 const DATABASE_URL = process.env.DATABASE_URL;
-// Neon e Supabase exigem SSL; a string de conexão deles já vem com
-// sslmode=require. Desliga só se a URL pedir sslmode=disable.
-const useSsl = !/sslmode=disable/i.test(DATABASE_URL || '');
+// SSL só quando a string de conexão pedir (sslmode=require e afins —
+// é o que Neon e Supabase colocam na URL deles). Sem sslmode, ou com
+// sslmode=disable (ex.: Postgres local), conecta sem SSL: um servidor
+// sem SSL recusa a conexão se o cliente tentar SSL.
+const sslModeMatch = (DATABASE_URL || '').match(/sslmode=([^&]+)/i);
+const sslMode = sslModeMatch ? sslModeMatch[1].toLowerCase() : null;
+const useSsl = !!sslMode && sslMode !== 'disable';
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
