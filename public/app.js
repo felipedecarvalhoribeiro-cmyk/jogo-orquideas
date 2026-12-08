@@ -502,11 +502,16 @@ async function drawAchievement(fin) {
 
   try {
     const photo = await loadImage(plant.photo);
+    // Recorta um quadrado do centro da foto (sem achatar) para caber no
+    // círculo — as artes das cartas são verticais (9:16).
+    const side = Math.min(photo.naturalWidth, photo.naturalHeight);
+    const sx = (photo.naturalWidth - side) / 2;
+    const sy = (photo.naturalHeight - side) / 2;
     ctx.save();
     ctx.beginPath();
     ctx.arc(W / 2, 950, 130, 0, Math.PI * 2);
     ctx.clip();
-    ctx.drawImage(photo, W / 2 - 130, 820, 260, 260);
+    ctx.drawImage(photo, sx, sy, side, side, W / 2 - 130, 820, 260, 260);
     ctx.restore();
   } catch (e) { /* sem foto, segue */ }
 
