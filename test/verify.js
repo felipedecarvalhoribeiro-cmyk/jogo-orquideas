@@ -114,8 +114,7 @@ async function waitReady() {
     const plantsList = await req('GET', '/api/plants');
     const byId = {};
     (plantsList.json || []).forEach((p) => { byId[p.id] = p; });
-    check('plantas com arte real têm 5 estágios', byId.irene && byId.irene.stages && byId.irene.stages.length === 5 && byId.helen && byId.helen.stages && byId.helen.stages.length === 5 && byId.pastoral && byId.pastoral.stages && byId.pastoral.stages.length === 5 && byId.sweet && byId.sweet.stages && byId.sweet.stages.length === 5, JSON.stringify((plantsList.json || []).map((p) => [p.id, p.stages && p.stages.length])));
-    check('chia (sem arte ainda) usa SVG', byId.chia && !byId.chia.stages);
+    check('as 5 plantas têm arte real com 5 estágios', byId.irene && byId.irene.stages && byId.irene.stages.length === 5 && byId.helen && byId.helen.stages && byId.helen.stages.length === 5 && byId.pastoral && byId.pastoral.stages && byId.pastoral.stages.length === 5 && byId.sweet && byId.sweet.stages && byId.sweet.stages.length === 5 && byId.chia && byId.chia.stages && byId.chia.stages.length === 5, JSON.stringify((plantsList.json || []).map((p) => [p.id, p.stages && p.stages.length])));
     check('irene tem murchinha e morta', byId.irene && byId.irene.wilted === '/assets/irene-murchinha.png' && byId.irene.dead === '/assets/irene-morta.png');
     check('helen, pastoral e sweet têm morta', byId.helen && byId.helen.dead === '/assets/helen-morta.png' && byId.pastoral && byId.pastoral.dead === '/assets/pastoral-morta.png' && byId.sweet && byId.sweet.dead === '/assets/sweet-morta.png');
     check('sweet tem saudável', byId.sweet && byId.sweet.healthy === '/assets/sweet-saudavel.png');

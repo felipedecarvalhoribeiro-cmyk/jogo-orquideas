@@ -93,6 +93,17 @@ const PLANTS = [
     flowerColor: '#c8102e',
     lipColor: '#7f0012',
     stageOrder: 5,
+    // Arte real do Mestre: a planta crescendo de semente até flor.
+    // (A tira da Chia veio junto com o par saudável/morta na mesma imagem.)
+    stages: [
+      '/assets/chia-semente.png',
+      '/assets/chia-mudinha.png',
+      '/assets/chia-adulta.png',
+      '/assets/chia-botao.png',
+      '/assets/chia-flor.png',
+    ],
+    healthy: '/assets/chia-saudavel.png',
+    dead: '/assets/chia-morta.png',
   },
 ];
 
