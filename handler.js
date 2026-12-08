@@ -23,6 +23,7 @@ const {
   STEPS,
   POINTS,
   STAGE_NAMES,
+  presentedOptions,
 } = require('./data');
 const store = require('./db');
 
@@ -104,10 +105,13 @@ function stepByIndex(i) {
 }
 
 // Versão pública de um passo: pergunta + alternativas, SEM resposta certa,
-// SEM explicação e, nos ataques, SEM o nome da praga.
-function publicStep(i) {
+// SEM explicação e, nos ataques, SEM o nome da praga. As alternativas vêm
+// na ordem embaralhada da partida (runId), então a letra certa muda a
+// cada partida e ninguém decora.
+function publicStep(i, runId) {
   const s = STEPS[i];
   const item = stepByIndex(i);
+  const presented = presentedOptions(item, runId, i);
   if (s.kind === 'quiz') {
     return {
       index: i,
@@ -115,10 +119,10 @@ function publicStep(i) {
       block: item.block,
       plantId: item.plantId,
       question: item.question,
-      options: item.options,
+      options: presented.options,
     };
   }
-  return { index: i, kind: 'pest', question: item.question, options: item.options };
+  return { index: i, kind: 'pest', question: item.question, options: presented.options };
 }
 
 // ---------- rotas da API ----------
@@ -263,7 +267,7 @@ async function handleApi(req, res, pathname) {
       points: run.points,
       elapsedSeconds: run.elapsed_seconds,
       totalSteps: STEPS.length,
-      steps: STEPS.map((_, i) => publicStep(i)),
+      steps: STEPS.map((_, i) => publicStep(i, run.id)),
       answers: answers.map((a) => ({ stepIndex: a.step_index, correct: !!a.correct })),
     });
   }
@@ -284,7 +288,8 @@ async function handleApi(req, res, pathname) {
     }
     const elapsed = Math.max(0, parseInt(body.elapsedSeconds || '0', 10) || 0);
     const item = stepByIndex(stepIndex);
-    const correct = optionIndex === item.correct;
+    const presented = presentedOptions(item, run.id, stepIndex);
+    const correct = optionIndex === presented.correctIndex;
     await store.recordAnswer(run.id, stepIndex, optionIndex, correct);
 
     let points = run.points;
@@ -362,7 +367,7 @@ async function handleApi(req, res, pathname) {
     const freshPlayer = await store.getPlayerById(player.id);
     return sendJson(res, 200, {
       correct,
-      correctIndex: item.correct,
+      correctIndex: presented.correctIndex,
       explanation: item.explanation,
       correctCount,
       points,

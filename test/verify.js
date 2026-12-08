@@ -123,12 +123,18 @@ async function waitReady() {
     const expectedUnlocks = ['helen', 'sweet', 'irene', 'pastoral', 'chia'];
     const seenUnlocks = [];
     let last = null;
-    for (let i = 0; i < DATA.STEPS.length; i++) {
-      const step = DATA.STEPS[i];
-      const item = step.kind === 'quiz'
+    // A ordem das alternativas é embaralhada por partida: a certa de cada
+    // passo é o índice embaralhado, calculado para o id desta partida.
+    const runIdA = start.json.runId;
+    const correctIdx = (step, i) => {
+      const it = step.kind === 'quiz'
         ? DATA.QUESTIONS.find((q) => q.id === step.ref)
         : DATA.PESTS.find((p) => p.id === step.ref);
-      last = await req('POST', '/api/run/answer', { optionIndex: item.correct, elapsedSeconds: 30 + i * 3 }, tokenA);
+      return DATA.presentedOptions(it, runIdA, i).correctIndex;
+    };
+    for (let i = 0; i < DATA.STEPS.length; i++) {
+      const step = DATA.STEPS[i];
+      last = await req('POST', '/api/run/answer', { optionIndex: correctIdx(step, i), elapsedSeconds: 30 + i * 3 }, tokenA);
       if (last.status !== 200) { check(`resposta ${i + 1}`, false, JSON.stringify(last.json)); break; }
       if (last.json.unlockedCard) seenUnlocks.push(last.json.unlockedCard.id);
       if (i === 0) check('primeira resposta certa (+10)', last.json.correct === true && last.json.points === 10, JSON.stringify(last.json));
@@ -150,18 +156,26 @@ async function waitReady() {
 
     const replay = await req('POST', '/api/run/start', {}, tokenA);
     check('quem gabaritou pode jogar de novo (replay livre)', replay.status === 200, JSON.stringify(replay.json));
+    // A ordem das alternativas muda de uma partida para outra: os passos
+    // servidos no replay têm que diferir dos da primeira partida em ao
+    // menos um passo.
+    const replayState = await req('GET', '/api/run', null, tokenA);
+    const orderDiffers = runState.json.steps.some((s, i) => JSON.stringify(s.options) !== JSON.stringify(replayState.json.steps[i].options));
+    check('alternativas embaralhadas de novo a cada partida', orderDiffers);
     const ranking2 = await req('GET', '/api/ranking');
     check('ranking continua com 1 linha por jogador (melhor partida)', ranking2.json && ranking2.json.ranking.length === 1 && ranking2.json.ranking[0].correct === 20 && ranking2.json.ranking[0].points === 450, JSON.stringify(ranking2.json && ranking2.json.ranking));
 
     console.log('== Cupom só no primeiro gabarito ==');
     check('primeiro gabarito ganhou o cupom (prize)', last.json.finished && last.json.finished.prize === true, JSON.stringify(last.json.finished));
     let last2 = null;
+    const runIdReplay = replay.json.runId;
     for (let i = 0; i < DATA.STEPS.length; i++) {
       const step = DATA.STEPS[i];
       const item = step.kind === 'quiz'
         ? DATA.QUESTIONS.find((q) => q.id === step.ref)
         : DATA.PESTS.find((p) => p.id === step.ref);
-      last2 = await req('POST', '/api/run/answer', { optionIndex: item.correct, elapsedSeconds: 25 + i * 2 }, tokenA);
+      const ci = DATA.presentedOptions(item, runIdReplay, i).correctIndex;
+      last2 = await req('POST', '/api/run/answer', { optionIndex: ci, elapsedSeconds: 25 + i * 2 }, tokenA);
       if (last2.status !== 200) { check(`replay resposta ${i + 1}`, false, JSON.stringify(last2.json)); break; }
     }
     check('replay com gabarito não ganha cupom novo', last2.json.finished && last2.json.finished.perfect === true && last2.json.finished.prize === false, JSON.stringify(last2.json.finished));
@@ -174,8 +188,9 @@ async function waitReady() {
 
     console.log('== Resposta errada ensina ==');
     await req('POST', '/api/mascot', { plantId: 'helen' }, tokenB);
-    await req('POST', '/api/run/start', {}, tokenB);
-    const wrong = await req('POST', '/api/run/answer', { optionIndex: 0, elapsedSeconds: 12 }, tokenB);
+    const startB = await req('POST', '/api/run/start', {}, tokenB);
+    const wrongIdx = (DATA.presentedOptions(DATA.QUESTIONS[0], startB.json.runId, 0).correctIndex + 1) % 4;
+    const wrong = await req('POST', '/api/run/answer', { optionIndex: wrongIdx, elapsedSeconds: 12 }, tokenB);
     check('resposta errada: 0 pontos e explicação', wrong.json.correct === false && wrong.json.points === 0 && wrong.json.explanation === DATA.QUESTIONS[0].explanation, JSON.stringify(wrong.json));
 
     console.log('== Indicar amigos ==');
