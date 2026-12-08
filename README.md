@@ -63,7 +63,7 @@ Variáveis de ambiente:
   tempo. Botão "Ver o ranking" na tela inicial e na tela de resultado.
   O ranking é contínuo: não tem prazo nem temporada, nunca zera, e o
   reinício do servidor não apaga nada — em produção o banco é o Postgres
-  externo (Neon), então os dados sobrevivem a reinícios e deploys.
+  externo (Supabase), então os dados sobrevivem a reinícios e deploys.
 - **Mapa das fases:** um caminho sinuoso estilo Candy Crush na tela inicial:
   5 paradas, uma por carta na ordem de desbloqueio, ziguezagueando pela
   trilha pontilhada — foto da carta quando desbloqueada, 🔒 "Carta
@@ -93,7 +93,7 @@ gratuita de Node serve. Exemplos:
 3. **Build Command:** `npm install`
 4. **Start Command:** `npm start`
 5. Em **Environment**, adicione:
-   - `DATABASE_URL` = a string de conexão do Postgres no Neon (plano
+   - `DATABASE_URL` = a string de conexão do Postgres no Supabase (plano
      grátis, sem cartão). É ela que faz os cadastros e o ranking
      sobreviverem a reinícios e deploys.
    - `PUBLIC_BASE_URL` = o endereço do serviço (ex.:
@@ -104,7 +104,7 @@ gratuita de Node serve. Exemplos:
 
 > Atenção, plano grátis do Render: o serviço "dorme" depois de um tempo
 > sem uso (a primeira abertura demora alguns segundos). O disco também é
-> apagado a cada deploy — por isso o jogo usa o Postgres do Neon
+> apagado a cada deploy — por isso o jogo usa o Postgres do Supabase
 > (`DATABASE_URL`) e não o SQLite local: com o Postgres, cadastros e
 > ranking ficam guardados fora do Render e não somem nunca. Sem
 > `DATABASE_URL` o jogo cai no SQLite local e os dados se perdem a cada

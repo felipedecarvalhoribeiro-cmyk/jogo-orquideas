@@ -2,7 +2,7 @@
 # Como usar: com o repositório no GitHub, no Render vá em
 # New → Blueprint e escolha o repositório. O Render cria o Web Service
 # abaixo. Depois, em Environment, preencha as duas variáveis:
-#   DATABASE_URL     — string de conexão do Postgres no Neon (grátis)
+#   DATABASE_URL     — string de conexão do Postgres no Supabase (grátis)
 #   PUBLIC_BASE_URL  — o endereço do serviço (ex.:
 #                      https://desafio-maisorquideas.onrender.com)
 #                      Se não preencher, o jogo usa o RENDER_EXTERNAL_URL
