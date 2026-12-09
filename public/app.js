@@ -289,6 +289,23 @@ function gardenPlantHTML(plant, stage, garden) {
   return mascotSVG(stage, plant);
 }
 
+// A planta na bancada: a foto transparente (PNG com fundo transparente)
+// SEM o medalhão circular — o vaso aparece de verdade, sentado na tábua
+// da prateleira. Mesma escolha de imagem do gardenPlantHTML (morta,
+// murchinha, florida, estágio), só muda a apresentação.
+function gardenPotImg(plant, stage, garden) {
+  if (plant && garden) {
+    if (garden.state === 'dead' && plant.dead) return `<img class="bench-pot-img" src="${plant.dead}" alt="Orquídea morta">`;
+    if (garden.state === 'wilted' || garden.state === 'atrisk') {
+      if (plant.wilted) return `<img class="bench-pot-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
+      if (plant.stages) return `<img class="bench-pot-img wilted-fx" src="${plant.stages[stage - 1]}" alt="Orquídea murchinha">`;
+    }
+    if (garden.state === 'flowered' && plant.stages) return `<img class="bench-pot-img" src="${plant.stages[4]}" alt="Orquídea florida no orquidário">`;
+    if (plant.stages) return `<img class="bench-pot-img" src="${plant.stages[stage - 1]}" alt="Orquídea do seu orquidário virtual">`;
+  }
+  return mascotSVG(stage, plant);
+}
+
 // Cor da barrinha (Mestre, 2026-12-09): até 100% normal, 101–149%
 // amarela, 150% ou mais vermelha. A largura trava em 100% (barrinha
 // cheia) e o número mostra o percentual de verdade (110, 120, 150...).
@@ -362,14 +379,20 @@ async function gardenCare(kind) {
     // Se a visão do orquidário estiver aberta, atualiza ela; senão, a home.
     if ($('screen-garden').classList.contains('active')) renderGardenView();
     else renderHome();
+    // Se o detalhe da planta estiver aberto, atualiza ele também
+    // (barrinhas, botões e estado depois da rega/adubo).
+    if (!$('plant-modal').hidden) renderPlantDetail();
   } catch (ex) { alert(ex.message); }
 }
 
 // Gotas (regar) ou grânulos (adubar) caindo em cima da planta que está
-// visível — na tela inicial ou na visão do orquidário. Só CSS/JS, sem
-// biblioteca; não trava a ação (a rega/adubo já foi registrada).
+// visível — na tela inicial, na visão do orquidário ou no detalhe da
+// planta (quando o detalhe está aberto, a animação cai no medalhão dele).
+// Só CSS/JS, sem biblioteca; não trava a ação (a rega/adubo já foi registrada).
 function playCareAnimation(kind) {
-  const box = document.querySelector('.screen.active .mascot-box');
+  const box = !$('plant-modal').hidden
+    ? document.querySelector('#plant-modal .mascot-box')
+    : document.querySelector('.screen.active .mascot-box');
   if (!box) return;
   const fx = document.createElement('div');
   fx.className = 'care-fx';
@@ -392,15 +415,22 @@ $('btn-water').onclick = () => gardenCare('w');
 $('btn-feed').onclick = () => gardenCare('f');
 
 // ---------- orquidário virtual (visão com todos os vasos) ----------
-// Hoje é um vaso só: a planta do jardim, por jogador, com o estado atual
-// (imagem do estágio, barrinhas, murchinha/morta, nome só depois que
-// floresce). A grade já está pronta para vários vasos — a Fase 2 vai
-// adicionar um vaso por fase, sem redesenhar a tela. A arte da bancada
-// com as plantinhas (que o Mestre vai mandar) vai substituir a exibição
-// depois. O modelo de dados continua por jogador (nada de vaso por
-// planta ainda — isso vem com a Fase 2 / multi-vaso).
+// Hoje é um vaso só: a planta do jardim, por jogador. A bancada mostra
+// SÓ o vaso com a planta (nada escrito); tocar no vaso abre o detalhe
+// com o estado atual (barrinhas, murchinha/morta, nome só depois que
+// floresce) e os botões de cuidado. A grade já está pronta para vários
+// vasos — a Fase 2 vai adicionar um vaso por fase, sem redesenhar a
+// tela. A arte da bancada com as plantinhas (que o Mestre vai mandar)
+// vai substituir a exibição depois. O modelo de dados continua por
+// jogador (nada de vaso por planta ainda — isso vem com a Fase 2 /
+// multi-vaso).
 $('btn-garden').onclick = () => { renderGardenView(); show('screen-garden'); };
 $('btn-garden-back').onclick = () => renderHome();
+// Fechar o detalhe da planta: no ✕, no botão Fechar, tocando fora do
+// cartão ou com a tecla Esc.
+$('plant-modal-close').onclick = closePlantDetail;
+$('plant-modal').addEventListener('click', (ev) => { if (ev.target === $('plant-modal')) closePlantDetail(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('plant-modal').hidden) closePlantDetail(); });
 
 function renderGardenView() {
   const p = me.player;
@@ -418,17 +448,10 @@ function renderGardenView() {
   // SENTADOS NA BANCADA: cada prateleira tem uma tábua de madeira embaixo
   // onde os vasos apoiam. O modelo do jardim ainda é uma planta por
   // jogador (multi-vaso vem com a Fase 2): só o 1º lugar está ocupado,
-  // com a imagem do estágio, o nome (só depois que floresce), as
-  // barrinhas e os botões de cuidado; os outros 8 lugares ficam vazios
-  // até as próximas fases.
-  const label = g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
-  const dead = g.state === 'dead';
-  const shortState = dead
-    ? (g.deadCause === 'excess' ? 'Morta por excesso de água/adubo' : 'Morta por falta de cuidado')
-    : g.state === 'wilted' ? 'Murchinha — regue e adube!'
-    : g.state === 'atrisk' ? 'Em risco — excesso de água/adubo!'
-    : g.state === 'flowered' ? 'Florida! 🌸'
-    : 'Saudável';
+  // os outros 8 ficam vazios até as próximas fases. O lugar ocupado
+  // mostra SÓ o vaso com a planta — nada escrito dentro dele (sem nome,
+  // sem estágio, sem barrinhas, sem botões, sem mensagem de morte).
+  // Tocar no vaso abre o detalhe da planta, com tudo isso.
   const bench = document.createElement('div');
   bench.className = 'bench';
   for (let shelf = 0; shelf < 3; shelf++) {
@@ -438,24 +461,13 @@ function renderGardenView() {
       const n = shelf * 3 + slot;
       if (n === 0) {
         const d = document.createElement('div');
-        d.className = 'card garden-pot bench-slot';
-        d.innerHTML = `
-          <div class="mascot-box">${gardenPlantHTML(plant, me.stage, g)}</div>
-          <div class="stage-name" style="text-align:center">${me.stageName} — ${escapeHtml(label)}</div>
-          <p class="bench-state" style="text-align:center;margin:6px 0">${escapeHtml(shortState)}</p>
-          ${dead ? '<p class="garden-dead">Jogue novamente para ganhar outra orquídea</p>' : `
-          <div class="garden-bars">
-            <div class="garden-bar-row"><span>💧</span><div class="garden-bar"><div class="fill-water ${barClass(g.waterLevel)}" style="width:${Math.min(g.waterLevel, 100)}%"></div></div><span>${g.waterLevel}%</span></div>
-            <div class="garden-bar-row"><span>🌿</span><div class="garden-bar"><div class="fill-feed ${barClass(g.fertilizerLevel)}" style="width:${Math.min(g.fertilizerLevel, 100)}%"></div></div><span>${g.fertilizerLevel}%</span></div>
-          </div>
-          <div class="garden-care">
-            <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${careButtonLabel('w', g.waterLevel)}</button>
-            <button class="btn-secondary" type="button" data-kind="f" ${g.canFeed ? '' : 'disabled'}>${careButtonLabel('f', g.fertilizerLevel)}</button>
-          </div>`}
-        `;
-        d.querySelectorAll('button[data-kind]').forEach((b) => {
-          b.onclick = () => gardenCare(b.getAttribute('data-kind'));
-        });
+        d.className = 'bench-slot bench-pot';
+        d.setAttribute('role', 'button');
+        d.setAttribute('tabindex', '0');
+        d.setAttribute('aria-label', 'Ver detalhes da planta');
+        d.innerHTML = gardenPotImg(plant, me.stage, g);
+        d.onclick = () => openPlantDetail();
+        d.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openPlantDetail(); } };
         row.appendChild(d);
       } else {
         // Lugar vazio (Mestre, 2026-12-09): só um espaço vazio na
@@ -477,6 +489,48 @@ function renderGardenView() {
     bench.appendChild(row);
   }
   grid.appendChild(bench);
+}
+
+// ---------- detalhe da planta (abre ao tocar no vaso na bancada) ----------
+// A bancada é limpa (só o vaso); os dados e os cuidados ficam aqui: nome,
+// estágio, estado, barrinhas e botões de regar/adubar. A identificação
+// só aparece quando a planta floresce no orquidário, como na tela inicial.
+function openPlantDetail() {
+  renderPlantDetail();
+  $('plant-modal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closePlantDetail() {
+  $('plant-modal').hidden = true;
+  document.body.style.overflow = '';
+}
+function renderPlantDetail() {
+  const p = me.player;
+  const plant = plantById(p.mascotPlantId);
+  const g = me.garden;
+  if (!plant || !g) return;
+  const label = g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
+  const dead = g.state === 'dead';
+  const body = $('plant-modal-body');
+  body.innerHTML = `
+    <div class="mascot-box">${gardenPlantHTML(plant, me.stage, g)}</div>
+    <div class="stage-name" style="text-align:center">${me.stageName} — ${escapeHtml(label)}</div>
+    <p style="text-align:center;margin:6px 0">${escapeHtml(gardenStatusText(g))}</p>
+    ${dead ? '<p class="garden-dead">Jogue novamente para ganhar outra orquídea</p>' : `
+    <div class="garden-bars">
+      <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div class="fill-water ${barClass(g.waterLevel)}" style="width:${Math.min(g.waterLevel, 100)}%"></div></div><span>${g.waterLevel}%</span></div>
+      <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div class="fill-feed ${barClass(g.fertilizerLevel)}" style="width:${Math.min(g.fertilizerLevel, 100)}%"></div></div><span>${g.fertilizerLevel}%</span></div>
+    </div>
+    <div class="garden-care">
+      <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${careButtonLabel('w', g.waterLevel)}</button>
+      <button class="btn-secondary" type="button" data-kind="f" ${g.canFeed ? '' : 'disabled'}>${careButtonLabel('f', g.fertilizerLevel)}</button>
+    </div>`}
+    <button class="btn-primary" type="button" id="plant-modal-ok" style="width:100%;margin-top:10px">Fechar</button>
+  `;
+  body.querySelectorAll('button[data-kind]').forEach((b) => {
+    b.onclick = () => gardenCare(b.getAttribute('data-kind'));
+  });
+  $('plant-modal-ok').onclick = closePlantDetail;
 }
 
 function renderHome() {

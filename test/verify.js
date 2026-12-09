@@ -352,7 +352,10 @@ async function waitReady() {
 
     console.log('== Orquidário virtual (visão) ==');
     check('tela inicial tem o botão e a tela do orquidário virtual', home.text.includes('id="btn-garden"') && home.text.includes('Meu orquidário virtual') && home.text.includes('id="screen-garden"') && home.text.includes('id="garden-grid"'));
-    check('app.js renderiza a visão do orquidário (grade, pronta para vários vasos)', appJs2.text.includes('renderGardenView') && appJs2.text.includes('garden-grid') && appJs2.text.includes('garden-pot'));
+    check('app.js renderiza a visão do orquidário (grade, pronta para vários vasos)', appJs2.text.includes('renderGardenView') && appJs2.text.includes('garden-grid') && appJs2.text.includes('bench-pot'));
+    // Detalhe da planta (Mestre, 2026-12-09): a bancada mostra só o vaso;
+    // tocar nele abre o detalhe com nome, estágio, barrinhas e botões.
+    check('tocar no vaso abre o detalhe da planta (nome, barrinhas e botões)', appJs2.text.includes('openPlantDetail') && appJs2.text.includes('plant-modal') && appJs2.text.includes('renderPlantDetail') && appJs2.text.includes('gardenStatusText(g)'));
     check('visão usa a arte de estágio e o estado do jardim (murchinha/morta/nome só com flor)', appJs2.text.includes('gardenPlantHTML(plant, me.stage, g)') && appJs2.text.includes('gardenStatusText(g)') && appJs2.text.includes('Sua orquídea'));
 
     console.log('== Animação de regar/adubar ==');
