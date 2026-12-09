@@ -476,6 +476,20 @@ function showUnlock(plant, res) {
   $('unlock-photo').src = plant.photo;
   $('unlock-name').textContent = plant.name;
   $('unlock-text').textContent = `Você ganhou a carta ${plant.name}! Ela já está na sua coleção.`;
+  // Alerta de nível (Mestre, 2026-12-08): cada vez que a planta sobe de
+  // estágio, lembra de regar e adubar para ela continuar crescendo.
+  const tips = {
+    2: '🌱 Sua planta virou mudinha! Regue e adube para fazer a semente brotar!',
+    3: '🌿 Sua planta cresceu! Regue e adube para ela continuar crescendo!',
+    4: '🌸 Sua planta está com botão! Regue e adube para ela florir!',
+  };
+  const tip = $('unlock-tip');
+  if (res.stageUp && tips[res.runStage]) {
+    tip.textContent = tips[res.runStage];
+    tip.style.display = 'block';
+  } else {
+    tip.style.display = 'none';
+  }
   $('unlock-share').onclick = () => shareCard(plant);
   $('unlock-continue').onclick = () => {
     if (res.finished) return showResult(res.finished);
@@ -498,7 +512,7 @@ function showResult(fin) {
   $('result-score').textContent = `Você acertou ${fin.correctCount} de ${fin.totalSteps} e fez ${fin.points} pontos.`;
   $('result-time').textContent = `Tempo: ${fmtTime(fin.elapsedSeconds)}`;
   if (fin.flowered) {
-    $('result-flower').textContent = '🌸 Parabéns! Sua orquídea floresceu no orquidário!';
+    $('result-flower').textContent = '🌸 Parabéns! Sua orquídea floresceu no orquidário! Regue e adube para ela continuar com flor!';
   } else {
     $('result-flower').textContent = 'Sua orquídea ainda não floresceu. Jogue de novo para tentar o gabarito!';
   }

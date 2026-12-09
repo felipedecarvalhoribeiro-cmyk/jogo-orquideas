@@ -35,7 +35,8 @@ db.exec(`
     garden_fed_at TEXT,
     garden_plant_at TEXT,
     garden_dead INTEGER NOT NULL DEFAULT 0,
-    garden_log TEXT NOT NULL DEFAULT '[]'
+    garden_log TEXT NOT NULL DEFAULT '[]',
+    garden_flowered INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
@@ -75,6 +76,7 @@ db.exec(`
     ['garden_plant_at', 'TEXT'],
     ['garden_dead', 'INTEGER NOT NULL DEFAULT 0'],
     ['garden_log', "TEXT NOT NULL DEFAULT '[]'"],
+    ['garden_flowered', 'INTEGER NOT NULL DEFAULT 0'],
   ];
   for (const [name, type] of gardenCols) {
     if (!cols.includes(name)) db.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);

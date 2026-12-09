@@ -161,6 +161,7 @@ async function waitReady() {
 
     const expectedUnlocks = ['helen', 'sweet', 'irene', 'pastoral', 'chia'];
     const seenUnlocks = [];
+    const stageUps = [];
     let last = null;
     // A ordem das alternativas é embaralhada por partida: a certa de cada
     // passo é o índice embaralhado, calculado para o id desta partida.
@@ -176,9 +177,11 @@ async function waitReady() {
       last = await req('POST', '/api/run/answer', { optionIndex: correctIdx(step, i), elapsedSeconds: 30 + i * 3 }, tokenA);
       if (last.status !== 200) { check(`resposta ${i + 1}`, false, JSON.stringify(last.json)); break; }
       if (last.json.unlockedCard) seenUnlocks.push(last.json.unlockedCard.id);
+      if (last.json.stageUp) stageUps.push([i, last.json.runStage]);
       if (i === 0) check('primeira resposta certa (+10)', last.json.correct === true && last.json.points === 10, JSON.stringify(last.json));
     }
     check('5 cartas desbloqueadas na ordem', JSON.stringify(seenUnlocks) === JSON.stringify(expectedUnlocks), JSON.stringify(seenUnlocks));
+    check('alerta de nível: sobe de estágio aos 3, 6 e 9 acertos (mudinha, adulta, botão)', JSON.stringify(stageUps) === JSON.stringify([[2, 2], [5, 3], [8, 4]]), JSON.stringify(stageUps));
     check('partida perfeita finalizada', last.json.finished && last.json.finished.perfect === true, JSON.stringify(last.json.finished));
     check('mascote floresceu', last.json.finished && last.json.finished.flowered === true);
     check('pontuação do gabarito = 450', last.json.finished && last.json.finished.points === 450, `pontos=${last.json.finished && last.json.finished.points}`);
@@ -187,6 +190,7 @@ async function waitReady() {
     console.log('== Perfil, ranking e replay ==');
     const me = await req('GET', '/api/me', null, tokenA);
     check('mascote no estágio 5 (Flor)', me.json && me.json.stage === 5, JSON.stringify(me.json && me.json.stage));
+    check('gabarito floresce a planta no orquidário', me.json && me.json.garden && me.json.garden.state === 'flowered', JSON.stringify(me.json && me.json.garden));
     check('desafio marcado como concluído', me.json && me.json.player.completedChallenge === true);
     check('5 cartas na coleção', me.json && me.json.player.unlockedCards.length === 5);
 
@@ -228,6 +232,13 @@ async function waitReady() {
     check('ranking por pontos: melhor partida (20/20 em 63s, 450 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 20 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 450, JSON.stringify(ranking3.json && ranking3.json.ranking));
 
     console.log('== Orquidário: planta morre sem cuidado, e volta jogando ==');
+    // A flor do gabarito se perde se a planta murchar: regar de novo não
+    // devolve a flor — é preciso gabaritar (ou 4 semanas de cuidado) de novo.
+    setGarden('UPDATE players SET garden_watered_at = ?, garden_fed_at = ? WHERE id = ?', [daysAgo(6), new Date().toISOString(), regA.json.player.id]);
+    const meWilt = await req('GET', '/api/me', null, tokenA);
+    check('planta florida murcha sem água', meWilt.json && meWilt.json.garden && meWilt.json.garden.state === 'wilted', JSON.stringify(meWilt.json && meWilt.json.garden));
+    const waterWilt = await req('POST', '/api/garden/water', {}, tokenA);
+    check('regar a murcha recupera saudável, mas a flor se perdeu', waterWilt.status === 200 && waterWilt.json.garden && waterWilt.json.garden.state === 'healthy', JSON.stringify(waterWilt.json && waterWilt.json.garden));
     setGarden("UPDATE players SET garden_plant_at = ?, garden_watered_at = NULL, garden_fed_at = NULL, garden_log = '[]', garden_dead = 0 WHERE id = ?", [daysAgo(40), regA.json.player.id]);
     const meDead = await req('GET', '/api/me', null, tokenA);
     check('sem cuidado por 40 dias a planta morre', meDead.json && meDead.json.garden && meDead.json.garden.state === 'dead' && meDead.json.garden.waterLevel === 0 && meDead.json.garden.fertilizerLevel === 0, JSON.stringify(meDead.json && meDead.json.garden));
@@ -265,6 +276,7 @@ async function waitReady() {
     check('carta de conquista (Mestre das Cattleyas) existe e é servida', card.status === 200 && home.text.includes('mestre-das-cattleyas.jpg'));
     const appJs = await req('GET', '/app.js');
     check('app.js não promete cupom no final', appJs.status === 200 && !appJs.text.includes('cupom de 15%') && !appJs.text.includes('15% de desconto'));
+    check('alerta de nível existe (dica de regar/adubar ao subir de estágio)', appJs.status === 200 && home.text.includes('unlock-tip') && appJs.text.includes('Regue e adube para fazer a semente brotar') && appJs.text.includes('Regue e adube para ela continuar com flor'));
 
     console.log(`\nResultado: ${passed} passaram, ${failed} falharam.`);
     process.exitCode = failed ? 1 : 0;

@@ -151,25 +151,34 @@ function gardenState(player) {
   if (waterLevel === 0 || fertilizerLevel === 0) {
     return { ...base, state: 'wilted', daysSinceCare: null, canWater, canFeed };
   }
-  if (streak >= 4) {
+  // A planta floresce no orquidário de dois jeitos (Mestre, 2026-12-08):
+  // gabaritando o jogo (garden_flowered) ou cuidando 4 semanas seguidas
+  // (streak). Depois, é só manter regada e adubada para continuar com flor.
+  if (player.garden_flowered || streak >= 4) {
     return { ...base, state: 'flowered', daysSinceCare: null, canWater, canFeed };
   }
   return { ...base, state: 'healthy', daysSinceCare: null, canWater, canFeed };
 }
 
 // Se a planta passou de 4 semanas sem cuidado, marca como morta no banco.
+// Se murchou ou morreu, a flor se perde (garden_flowered volta a 0) —
+// para florir de novo é preciso gabaritar ou cuidar 4 semanas seguidas.
 async function refreshGarden(player) {
   const g = gardenState(player);
   if (g && g.state === 'dead' && !player.garden_dead) {
     await store.updatePlayer(player.id, { garden_dead: 1 });
   }
+  if (g && (g.state === 'wilted' || g.state === 'dead') && player.garden_flowered) {
+    await store.updatePlayer(player.id, { garden_flowered: 0 });
+  }
   return g;
 }
 
-// Estágio da mascote: 1 semente, 2 mudinha, 3 adulta, 4 botão, 5 flor.
-// Um estágio a cada 3 acertos; a flor só no gabarito (15 certas + pragas).
+// Estágio da planta: 1 semente, 2 mudinha, 3 adulta, 4 botão. A flor (5)
+// não é um estágio do desafio — ela é o estado do orquidário (gabarito
+// ou 4 semanas de cuidado) e aparece quando o jardim está florido.
+// Um estágio a cada 3 acertos, até o botão.
 function mascotStage(player, activeRun) {
-  if (player.completed_challenge) return 5;
   const n = Math.max(player.best_correct || 0, activeRun ? activeRun.correct_count : 0);
   return Math.min(1 + Math.floor(n / 3), 4);
 }
@@ -295,10 +304,13 @@ async function handleApi(req, res, pathname) {
   if (req.method === 'GET' && pathname === '/api/me') {
     const activeRun = await store.getActiveRun(player.id);
     const garden = await refreshGarden(player);
+    // A flor (estágio 5) aparece quando o orquidário está florido
+    // (gabarito ou 4 semanas de cuidado); senão, o estágio do desafio.
+    const stage = garden && garden.state === 'flowered' ? 5 : mascotStage(player, activeRun);
     return sendJson(res, 200, {
       player: publicPlayer(player),
-      stage: mascotStage(player, activeRun),
-      stageName: STAGE_NAMES[mascotStage(player, activeRun) - 1],
+      stage,
+      stageName: STAGE_NAMES[stage - 1],
       garden,
       activeRun: activeRun
         ? {
@@ -483,10 +495,14 @@ async function handleApi(req, res, pathname) {
         });
       }
       if (perfect) await store.updatePlayer(player.id, { completed_challenge: 1 });
+      // Gabarito: a planta floresce no orquidário (garden_flowered) — daí
+      // é só manter regada e adubada para continuar com flor.
+      if (perfect) await store.updatePlayer(player.id, { garden_flowered: 1 });
       // Planta morta no orquidário: terminar a fase ganha um vaso novo.
       if (fresh.garden_dead) {
         await store.updatePlayer(player.id, {
           garden_dead: 0,
+          garden_flowered: 0,
           garden_plant_at: new Date().toISOString(),
           garden_watered_at: null,
           garden_fed_at: null,
@@ -511,6 +527,11 @@ async function handleApi(req, res, pathname) {
     }
 
     const freshPlayer = await store.getPlayerById(player.id);
+    // Subiu de nível na partida? (estágio da partida, não do melhor
+    // desempenho — para o alerta aparecer também em replay.) O estágio
+    // sobe a cada 3 acertos: 3 mudinha, 6 adulta, 9 botão.
+    const runStageBefore = Math.min(1 + Math.floor((correct ? correctCount - 1 : correctCount) / 3), 4);
+    const runStage = Math.min(1 + Math.floor(correctCount / 3), 4);
     return sendJson(res, 200, {
       correct,
       correctIndex: presented.correctIndex,
@@ -519,6 +540,8 @@ async function handleApi(req, res, pathname) {
       points,
       stage: mascotStage(freshPlayer, isLast ? null : { correct_count: correctCount }),
       stageName: STAGE_NAMES[mascotStage(freshPlayer, isLast ? null : { correct_count: correctCount }) - 1],
+      runStage,
+      stageUp: runStage > runStageBefore,
       unlockedCard,
       stepIndex: stepIndex + 1,
       finished,
