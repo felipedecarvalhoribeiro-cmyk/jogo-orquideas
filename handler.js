@@ -426,18 +426,23 @@ async function handleApi(req, res, pathname) {
     if (correct) {
       correctCount += 1;
       points += POINTS.correct;
-      // A cada 3 acertos, desbloqueia a próxima carta, na ordem.
+      // A cada 3 acertos, a carta da vez vale +20 — em TODA partida, para
+      // que os pontos dependam só do desempenho da partida (o ranking é
+      // por pontos e tempo). São 5 cartas (até 15 acertos): o 18º acerto
+      // não tem carta, então não vale +20. Desbloquear a carta na coleção
+      // só acontece na primeira vez que ela é ganha; os pontos valem sempre.
       if (correctCount % 3 === 0) {
+        if (correctCount <= UNLOCK_ORDER.length * 3) points += POINTS.unlock;
         const unlocked = JSON.parse(player.unlocked_cards || '[]');
         if (unlocked.length < UNLOCK_ORDER.length) {
           const nextId = UNLOCK_ORDER[unlocked.length];
           unlocked.push(nextId);
           await store.updatePlayer(player.id, { unlocked_cards: JSON.stringify(unlocked) });
-          points += POINTS.unlock;
           unlockedCard = plantById(nextId);
-          // Completou as 5 cartas: bônus.
-          if (unlocked.length === UNLOCK_ORDER.length) points += POINTS.completeAll;
         }
+        // Completou as 5 cartas na partida (15 acertos): bônus — também
+        // vale em replay, para o gabarito valer sempre 450.
+        if (correctCount === 15) points += POINTS.completeAll;
       }
     }
 
@@ -465,9 +470,11 @@ async function handleApi(req, res, pathname) {
       // `prize` (só no primeiro gabarito) continua guardada aqui para
       // retomar depois, quando ele decidir o prêmio.
       const prize = perfect && !fresh.completed_challenge;
+      // Ranking por pontos e tempo (Mestre, 2026-12-08): a melhor partida
+      // é a de mais pontos; empatando, a mais rápida.
       const better =
-        correctCount > fresh.best_correct ||
-        (correctCount === fresh.best_correct && (fresh.best_time == null || elapsed < fresh.best_time));
+        points > fresh.best_points ||
+        (points === fresh.best_points && (fresh.best_time == null || elapsed < fresh.best_time));
       if (better) {
         await store.updatePlayer(player.id, {
           best_correct: correctCount,

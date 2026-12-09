@@ -362,7 +362,7 @@ $('btn-replay').onclick = async () => {
 async function renderRanking(from) {
   try {
     const data = await api('/api/ranking');
-    $('ranking-note').textContent = 'Quem acerta mais e em menos tempo fica na frente.';
+    $('ranking-note').textContent = 'Quem faz mais pontos e em menos tempo fica na frente.';
     const list = $('ranking-list');
     if (!data.ranking.length) {
       list.innerHTML = '<p>Ninguém terminou uma partida ainda. Seja a primeira pessoa!</p>';

@@ -218,12 +218,14 @@ async function waitReady() {
       if (last2.status !== 200) { check(`replay resposta ${i + 1}`, false, JSON.stringify(last2.json)); break; }
     }
     check('replay com gabarito não ganha cupom novo', last2.json.finished && last2.json.finished.perfect === true && last2.json.finished.prize === false, JSON.stringify(last2.json.finished));
+    check('replay com gabarito vale 450 pts como o primeiro', last2.json.finished && last2.json.finished.points === 450, JSON.stringify(last2.json.finished));
     const ranking3 = await req('GET', '/api/ranking');
-    // A melhor partida é a mais rápida com 20/20: o replay (63s) vence o
-    // primeiro gabarito (87s). Ele vale 300 pts — os bônus de desbloqueio
-    // (+20 por carta, +50 completar) só são ganhos uma vez, na primeira
-    // vez que as cartas desbloqueiam.
-    check('ranking mostra a melhor partida (20/20 em 63s, 300 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 20 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 300, JSON.stringify(ranking3.json && ranking3.json.ranking));
+    // Ranking por pontos e tempo: a melhor partida é a de mais pontos;
+    // empatando, a mais rápida. O replay (63s) vence o primeiro gabarito
+    // (87s) e vale 450 pts como o primeiro — os bônus de carta (+20) e de
+    // completar (+50) valem em toda partida, para os pontos dependerem só
+    // do desempenho e um gabarito não valer menos que um 19/20.
+    check('ranking por pontos: melhor partida (20/20 em 63s, 450 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 20 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 450, JSON.stringify(ranking3.json && ranking3.json.ranking));
 
     console.log('== Orquidário: planta morre sem cuidado, e volta jogando ==');
     setGarden("UPDATE players SET garden_plant_at = ?, garden_watered_at = NULL, garden_fed_at = NULL, garden_log = '[]', garden_dead = 0 WHERE id = ?", [daysAgo(40), regA.json.player.id]);

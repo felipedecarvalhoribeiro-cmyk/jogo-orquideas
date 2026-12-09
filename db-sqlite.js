@@ -194,7 +194,7 @@ function countRuns(playerId) {
 // ---- ranking ----
 // Ranking contínuo: não há temporadas nem prazo — o ranking nunca zera
 // e o reinício do servidor não apaga nada (o banco é externo em produção).
-// Cada jogador entra com a sua melhor partida terminada (mais acertos;
+// Cada jogador entra com a sua melhor partida terminada (mais pontos;
 // empatando, o menor tempo).
 function getRanking(limit = 100) {
   return db
@@ -205,12 +205,12 @@ function getRanking(limit = 100) {
                 r.points AS points, r.finished_at AS finished_at,
                 ROW_NUMBER() OVER (
                   PARTITION BY r.player_id
-                  ORDER BY r.correct_count DESC, r.elapsed_seconds ASC
+                  ORDER BY r.points DESC, r.elapsed_seconds ASC
                 ) AS rn
          FROM runs r JOIN players p ON p.id = r.player_id
          WHERE r.status = 'finished'
        ) WHERE rn = 1
-       ORDER BY correct DESC, time ASC LIMIT ?`
+       ORDER BY points DESC, time ASC LIMIT ?`
     )
     .all(limit);
 }

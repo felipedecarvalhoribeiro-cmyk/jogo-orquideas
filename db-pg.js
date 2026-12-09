@@ -233,7 +233,7 @@ async function countRuns(playerId) {
 
 // ---- ranking ----
 // Ranking contínuo: cada jogador entra com a sua melhor partida
-// terminada (mais acertos; empatando, o menor tempo).
+// terminada (mais pontos; empatando, o menor tempo).
 async function getRanking(limit = 100) {
   await ensureInit();
   const { rows } = await pool.query(
@@ -243,12 +243,12 @@ async function getRanking(limit = 100) {
               r.points AS points, r.finished_at AS finished_at,
               ROW_NUMBER() OVER (
                 PARTITION BY r.player_id
-                ORDER BY r.correct_count DESC, r.elapsed_seconds ASC
+                ORDER BY r.points DESC, r.elapsed_seconds ASC
               ) AS rn
        FROM runs r JOIN players p ON p.id = r.player_id
        WHERE r.status = 'finished'
      ) s WHERE rn = 1
-     ORDER BY correct DESC, time ASC LIMIT $1`,
+     ORDER BY points DESC, time ASC LIMIT $1`,
     [limit]
   );
   return rows;
