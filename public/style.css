@@ -43,6 +43,7 @@ body[data-screen="screen-game"],
 body[data-screen="screen-unlock"],
 body[data-screen="screen-result"],
 body[data-screen="screen-ranking"],
+body[data-screen="screen-rewards"],
 body[data-screen="screen-howto"] {
   background-image: url('/assets/fundo-jogo.jpg');
 }
@@ -86,6 +87,12 @@ h2 {
 }
 p { font-size: 17px; line-height: 1.5; }
 .small { font-size: 14px; color: var(--muted-dark); }
+/* Texto de introdução das telas: cartão claro para ficar legível sobre
+   o fundo amarelo com flores. */
+.intro {
+  background: rgba(255, 254, 244, 0.94); border: 3px solid var(--dark);
+  border-radius: 14px; padding: 10px 14px; text-align: center;
+}
 
 .brand-header { text-align: center; margin: 8px 0 4px; }
 .brand-header img {
@@ -189,9 +196,37 @@ button:disabled { opacity: 0.55; cursor: default; }
 #bar-water.warn, #bar-feed.warn, .garden-bar .fill-water.warn, .garden-bar .fill-feed.warn { background: #ffc107; }
 #bar-water.over, #bar-feed.over, .garden-bar .fill-water.over, .garden-bar .fill-feed.over { background: #e53935; }
 
-/* Visão do orquidário virtual: grade de vasos, pronta para vários
-   (um vaso por fase, na Fase 2). Hoje é um vaso só. */
-.garden-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+/* Bancada do orquidário (Mestre, 2026-12-09): 9 lugares, 3 vasos por
+   prateleira, 3 prateleiras — a primeira planta fica no primeiro lugar,
+   a segunda no segundo, e assim por diante. Cada fase nova ganha um
+   vaso. O modelo ainda é uma planta por jogador (multi-vaso vem com a
+   Fase 2): só o 1º lugar está ocupado, os outros 8 são lugares vazios. */
+.garden-grid { display: block; margin: 12px 0; }
+.bench { display: flex; flex-direction: column; gap: 10px; }
+.bench-shelf {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  background: linear-gradient(180deg, #8d6e63, #6d4c41);
+  border: 3px solid var(--dark); border-radius: 12px; padding: 10px 8px 12px;
+  box-shadow: 0 4px 0 rgba(13, 46, 69, 0.25);
+}
+.bench-slot { margin: 0; padding: 8px 6px; }
+/* O vaso ocupado é estreito (3 por prateleira): medalhão, barrinhas e
+   botões compactos para caber no lugar. */
+.bench-slot .mascot-box img.garden-img { width: 88px; height: 88px; padding: 6px; border-width: 3px; }
+.bench-slot .mascot-box svg { width: 88px; height: 88px; }
+.bench-slot .stage-name { font-size: 13px; }
+.bench-slot p { font-size: 13px; }
+.bench-slot .garden-bar-row { font-size: 12px; gap: 4px; }
+.bench-slot .garden-bar-row span:first-child { width: 18px; }
+.bench-slot .garden-bar-row span:last-child { width: 34px; font-size: 12px; }
+.bench-slot .garden-care { flex-direction: column; gap: 4px; margin: 6px 0; }
+.bench-slot .garden-care button { font-size: 13px; padding: 8px 4px; margin: 2px 0; max-width: none; }
+.bench-empty { background: #f4efc9; border-style: dashed; }
+.bench-empty-pot {
+  width: 64px; height: 64px; margin: 6px auto; border-radius: 50%;
+  border: 3px dashed var(--muted-dark); background: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 30px;
+}
 .garden-pot { margin: 0; }
 /* Bancada do orquidário (arte gerada para o preview — o Mestre ainda vai
    mandar a foto da bancada dele para substituir a exibição depois). */
@@ -234,19 +269,34 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .map-status { text-align: center; font-weight: 800; color: var(--dark); margin: 4px 0 12px; }
 
-/* Mapa das fases: caminho sinuoso estilo Candy Crush — uma trilha
-   pontilhada no meio e as paradas ziguezagueando dos lados. */
-.path { position: relative; padding: 6px 0 2px; }
+/* Trilha das fases (Mestre, 2026-12-09): o mapa é um caminho de jardim
+   — a foto da trilha na estufa ao fundo, e em volta de cada parada um
+   monte de plantinhas: catleiazinhas no nível 1, as outras orquídeas
+   (genéricas, placeholder) no nível 2. Cada parada é um cartão claro
+   para o texto ficar legível sobre a foto. */
+.path {
+  position: relative; padding: 16px 8px 14px;
+  background: url('/assets/trilha-fundo.jpg') center / cover;
+  border: 4px solid var(--dark); border-radius: var(--radius);
+  box-shadow: 0 4px 0 rgba(13, 46, 69, 0.18);
+}
 .path::before {
   content: ''; position: absolute; left: 50%; top: 12px; bottom: 12px;
-  border-left: 3px dotted rgba(13, 46, 69, 0.6); transform: translateX(-50%);
+  border-left: 3px dotted rgba(255, 255, 255, 0.9); transform: translateX(-50%);
 }
 .path-stop { position: relative; display: flex; margin-bottom: 14px; }
 .path-stop:last-child { margin-bottom: 0; }
 .path-stop.pos-left { justify-content: flex-start; padding-left: 4%; }
 .path-stop.pos-right { justify-content: flex-end; padding-right: 4%; }
 .path-stop.pos-center { justify-content: center; }
-.path-stop-inner { display: flex; flex-direction: column; align-items: center; width: 118px; text-align: center; }
+.path-stop-inner {
+  display: flex; flex-direction: column; align-items: center; width: 150px; text-align: center;
+  background: rgba(255, 254, 244, 0.94);
+  border: 3px solid var(--dark); border-radius: 14px; padding: 8px;
+}
+.trail-cluster { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-bottom: 6px; }
+.trail-cluster img { width: 34px; height: 34px; object-fit: contain; }
+.trail-cluster-img { width: 100%; border-radius: 10px; margin-bottom: 6px; }
 .path-stop.locked { opacity: 0.8; }
 .path-stop.locked .path-label { color: var(--muted-dark); }
 

@@ -412,28 +412,63 @@ function renderGardenView() {
     grid.innerHTML = '<p>Você ainda não tem planta no orquidário. Escolha uma para começar!</p>';
     return;
   }
+  // Bancada com 9 lugares (Mestre, 2026-12-09): 3 prateleiras × 3 vasos.
+  // A primeira planta fica no primeiro lugar, a segunda no segundo, e
+  // assim por diante — cada fase nova ganha um vaso. O modelo do jardim
+  // ainda é uma planta por jogador (multi-vaso vem com a Fase 2): só o
+  // 1º lugar está ocupado, com a imagem do estágio, o nome (só depois
+  // que floresce), as barrinhas e os botões de cuidado; os outros 8
+  // lugares ficam vazios até as próximas fases.
   const label = g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
   const dead = g.state === 'dead';
-  const d = document.createElement('div');
-  d.className = 'card garden-pot';
-  d.innerHTML = `
-    <div class="mascot-box">${gardenPlantHTML(plant, me.stage, g)}</div>
-    <div class="stage-name" style="text-align:center">${me.stageName} — ${escapeHtml(label)}</div>
-    <p style="text-align:center;margin:6px 0">${escapeHtml(gardenStatusText(g))}</p>
-    ${dead ? '<p class="garden-dead">Jogue novamente para ganhar outra orquídea</p>' : `
-    <div class="garden-bars">
-      <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div class="fill-water ${barClass(g.waterLevel)}" style="width:${Math.min(g.waterLevel, 100)}%"></div></div><span>${g.waterLevel}%</span></div>
-      <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div class="fill-feed ${barClass(g.fertilizerLevel)}" style="width:${Math.min(g.fertilizerLevel, 100)}%"></div></div><span>${g.fertilizerLevel}%</span></div>
-    </div>
-    <div class="garden-care">
-      <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${careButtonLabel('w', g.waterLevel)}</button>
-      <button class="btn-secondary" type="button" data-kind="f" ${g.canFeed ? '' : 'disabled'}>${careButtonLabel('f', g.fertilizerLevel)}</button>
-    </div>`}
-  `;
-  d.querySelectorAll('button[data-kind]').forEach((b) => {
-    b.onclick = () => gardenCare(b.getAttribute('data-kind'));
-  });
-  grid.appendChild(d);
+  const shortState = dead
+    ? (g.deadCause === 'excess' ? 'Morta por excesso de água/adubo' : 'Morta por falta de cuidado')
+    : g.state === 'wilted' ? 'Murchinha — regue e adube!'
+    : g.state === 'atrisk' ? 'Em risco — excesso de água/adubo!'
+    : g.state === 'flowered' ? 'Florida! 🌸'
+    : 'Saudável';
+  const bench = document.createElement('div');
+  bench.className = 'bench';
+  for (let shelf = 0; shelf < 3; shelf++) {
+    const row = document.createElement('div');
+    row.className = 'bench-shelf';
+    for (let slot = 0; slot < 3; slot++) {
+      const n = shelf * 3 + slot;
+      if (n === 0) {
+        const d = document.createElement('div');
+        d.className = 'card garden-pot bench-slot';
+        d.innerHTML = `
+          <div class="mascot-box">${gardenPlantHTML(plant, me.stage, g)}</div>
+          <div class="stage-name" style="text-align:center">${me.stageName} — ${escapeHtml(label)}</div>
+          <p class="bench-state" style="text-align:center;margin:6px 0">${escapeHtml(shortState)}</p>
+          ${dead ? '<p class="garden-dead">Jogue novamente para ganhar outra orquídea</p>' : `
+          <div class="garden-bars">
+            <div class="garden-bar-row"><span>💧</span><div class="garden-bar"><div class="fill-water ${barClass(g.waterLevel)}" style="width:${Math.min(g.waterLevel, 100)}%"></div></div><span>${g.waterLevel}%</span></div>
+            <div class="garden-bar-row"><span>🌿</span><div class="garden-bar"><div class="fill-feed ${barClass(g.fertilizerLevel)}" style="width:${Math.min(g.fertilizerLevel, 100)}%"></div></div><span>${g.fertilizerLevel}%</span></div>
+          </div>
+          <div class="garden-care">
+            <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${careButtonLabel('w', g.waterLevel)}</button>
+            <button class="btn-secondary" type="button" data-kind="f" ${g.canFeed ? '' : 'disabled'}>${careButtonLabel('f', g.fertilizerLevel)}</button>
+          </div>`}
+        `;
+        d.querySelectorAll('button[data-kind]').forEach((b) => {
+          b.onclick = () => gardenCare(b.getAttribute('data-kind'));
+        });
+        row.appendChild(d);
+      } else {
+        const d = document.createElement('div');
+        d.className = 'card bench-slot bench-empty';
+        d.innerHTML = `
+          <div class="bench-empty-pot">🪴</div>
+          <div class="stage-name" style="text-align:center">Lugar ${n + 1}</div>
+          <p class="small" style="text-align:center">Lugar vazio — a próxima fase ganha um vaso aqui</p>
+        `;
+        row.appendChild(d);
+      }
+    }
+    bench.appendChild(row);
+  }
+  grid.appendChild(bench);
 }
 
 function renderHome() {
@@ -473,7 +508,17 @@ function renderHome() {
   renderMap(p, unlocked);
   $('btn-play').textContent = me.activeRun ? '▶ Continuar jogando' : '▶ Jogar';
 
-  const grid = $('collection-grid');
+  show('screen-home');
+}
+
+// ---------- recompensas (coleção de cartas, fora do menu inicial) ----------
+// As cartas ganhadas não ficam mais no menu inicial (polui a tela). O
+// menu inicial mostra só o contador ("X de 5 cartas desbloqueadas") e o
+// progresso; a coleção mora aqui, na tela Recompensas, com as cartas
+// ganhadas e as trancadas.
+function renderRewards() {
+  const p = me.player;
+  const grid = $('rewards-grid');
   grid.innerHTML = '';
   plants.forEach((pl) => {
     const has = p.unlockedCards.includes(pl.id);
@@ -486,8 +531,10 @@ function renderHome() {
     if (has) d.querySelector('button').onclick = (ev) => { ev.stopPropagation(); shareCard(pl); };
     grid.appendChild(d);
   });
-  show('screen-home');
+  show('screen-rewards');
 }
+$('btn-rewards').onclick = () => renderRewards();
+$('btn-rewards-back').onclick = () => renderHome();
 
 $('btn-play').onclick = () => {
   // Partida em andamento: continua direto. Partida nova: mostra as
@@ -567,10 +614,17 @@ $('btn-change-password').onclick = async () => {
 // coleção "Suas cartas" abaixo do mapa.
 function renderMap(p, unlocked) {
   const done = !!p.completedChallenge;
+  // Trilha com cenário (Mestre, 2026-12-09): o mapa é um caminho de
+  // jardim — em volta do nível 1, um monte de catleiazinhas (as 5 flores
+  // da Fase 1); em volta do nível 2, as outras plantas (a Fase 2 ainda é
+  // mistério — orquídeas genéricas como placeholder).
+  const cattleyaFlowers = plants.map((pl) => pl.stages && pl.stages[4]).filter(Boolean);
+  const cluster1 = cattleyaFlowers.map((src) => `<img src="${src}" alt="Cattleya">`).join('');
   let html = '';
   // Parada 1: o desafio das Cattleyas (Fase 1)
   html += `<div class="path-stop pos-left">
     <div class="path-stop-inner">
+      <div class="trail-cluster">${cluster1}</div>
       ${!done ? '<div class="path-here">📍 Você está aqui</div>' : ''}
       <div class="path-node${!done ? ' next' : ''}"><span class="big-q">${done ? '✅' : '🌸'}</span></div>
       <div class="path-label">Fase 1 · Cattleyas</div>
@@ -580,6 +634,7 @@ function renderMap(p, unlocked) {
   // Parada 2: a próxima espécie (Fase 2, mistério)
   html += `<div class="path-stop pos-right locked">
     <div class="path-stop-inner">
+      <img class="trail-cluster-img" src="/assets/trilha-misterio.png" alt="Orquídeas da Fase 2">
       ${done ? '<div class="path-here">📍 Você está aqui</div>' : ''}
       <div class="path-node locked fase2"><span class="big-q">?</span></div>
       <div class="path-label">Fase 2 · Mistério</div>
