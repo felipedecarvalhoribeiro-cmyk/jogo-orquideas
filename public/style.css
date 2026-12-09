@@ -84,6 +84,12 @@ button:disabled { opacity: 0.55; cursor: default; }
 .mascot-box { text-align: center; padding: 8px 0; position: relative; }
 .mascot-box svg { width: 190px; height: 190px; }
 .mascot-box img.garden-img { width: 200px; max-height: 260px; object-fit: contain; }
+/* Murchinha sem foto própria (Mestre, 2026-12-09): quando a planta murcha
+   por falta ou fica quase morta por excesso mas não tem foto de murchinha
+   (só a Irene tem), a foto do estágio ganha um tratamento de murcha —
+   dessaturada, mais escura e com uma leve caída — para a pessoa ver que
+   a planta está passando do ponto, em vez de parecer saudável. */
+.mascot-box img.garden-img.wilted-fx { filter: grayscale(45%) sepia(30%) brightness(0.8) contrast(0.9); transform: rotate(-4deg) scaleY(0.94); transform-origin: bottom center; opacity: 0.94; }
 
 /* Animação de regar/adubar: gotas (💧) ou grânulos de adubo caindo em
    cima da planta, por ~1 segundo. Só CSS/JS, sem biblioteca. */

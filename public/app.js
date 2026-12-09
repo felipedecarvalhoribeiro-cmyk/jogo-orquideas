@@ -271,9 +271,15 @@ function plantById(id) { return plants.find((p) => p.id === id); }
 function gardenPlantHTML(plant, stage, garden) {
   if (plant && garden) {
     if (garden.state === 'dead' && plant.dead) return `<img class="garden-img" src="${plant.dead}" alt="Orquídea morta">`;
-    // Quase morta por excesso mostra a mesma imagem de murchinha — o
-    // aviso (texto) é que diz que o problema é o excesso, não a falta.
-    if ((garden.state === 'wilted' || garden.state === 'atrisk') && plant.wilted) return `<img class="garden-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
+    // Murchinha (falta) ou quase morta (excesso): foto de murchinha
+    // quando a planta tem; senão, o tratamento de murcha na foto do
+    // estágio, para TODAS as plantas parecerem murchinhas (Mestre,
+    // 2026-12-09: 150% de um só é murcha, não morte — a pessoa precisa
+    // ver que está passando do ponto).
+    if (garden.state === 'wilted' || garden.state === 'atrisk') {
+      if (plant.wilted) return `<img class="garden-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
+      if (plant.stages) return `<img class="garden-img wilted-fx" src="${plant.stages[stage - 1]}" alt="Orquídea murchinha">`;
+    }
     if (garden.state === 'flowered' && plant.stages) return `<img class="garden-img" src="${plant.stages[4]}" alt="Orquídea florida no orquidário">`;
     if (plant.stages) return `<img class="garden-img" src="${plant.stages[stage - 1]}" alt="Orquídea do seu orquidário virtual">`;
   }

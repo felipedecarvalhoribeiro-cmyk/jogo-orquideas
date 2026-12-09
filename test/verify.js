@@ -390,6 +390,11 @@ async function waitReady() {
     setGarden("UPDATE players SET garden_plant_at = ?, garden_watered_at = NULL, garden_fed_at = NULL, garden_log = '[]', garden_dead = 0, garden_dead_cause = NULL, garden_water_level = 100, garden_fertilizer_level = 100 WHERE id = ?", [new Date().toISOString(), regA.json.player.id]);
     const meFresh = await req('GET', '/api/me', null, tokenA);
     check('vaso novo (100/100, saudável)', meFresh.json && meFresh.json.garden && meFresh.json.garden.state === 'healthy' && meFresh.json.garden.waterLevel === 100 && meFresh.json.garden.fertilizerLevel === 100, JSON.stringify(meFresh.json && meFresh.json.garden));
+    // Só o adubo em 150% (água em 100%): quase morta, não morta.
+    setGarden('UPDATE players SET garden_fertilizer_level = ?, garden_fed_at = ? WHERE id = ?', [150, new Date().toISOString(), regA.json.player.id]);
+    const meFeed150 = await req('GET', '/api/me', null, tokenA);
+    check('só o adubo em 150%: quase morta, não morta', meFeed150.json && meFeed150.json.garden && meFeed150.json.garden.fertilizerLevel === 150 && meFeed150.json.garden.waterLevel === 100 && meFeed150.json.garden.state === 'atrisk', JSON.stringify(meFeed150.json && meFeed150.json.garden));
+    setGarden('UPDATE players SET garden_fertilizer_level = ?, garden_fed_at = ? WHERE id = ?', [100, new Date().toISOString(), regA.json.player.id]);
     // Água em 150% (5 regas) e adubo em 130%: quase morta, não morta.
     for (let i = 0; i < 5; i++) await req('POST', '/api/garden/water', {}, tokenA);
     setGarden('UPDATE players SET garden_fertilizer_level = ?, garden_fed_at = ? WHERE id = ?', [130, new Date().toISOString(), regA.json.player.id]);
@@ -400,6 +405,42 @@ async function waitReady() {
     // Cliente: barrinha amarela/vermelha, aviso de excesso e botão com incremento.
     check('app.js tem a cor da barrinha, o aviso de excesso e o incremento no botão', appJs2.text.includes('barClass') && appJs2.text.includes("'warn'") && appJs2.text.includes("'over'") && appJs2.text.includes('Excesso de água') && appJs2.text.includes('Regar (+10%)') && appJs2.text.includes('Adubar (+20%)'));
     check('style.css tem amarelo e vermelho para a barrinha de excesso', styleCss.text.includes('.warn') && styleCss.text.includes('.over') && styleCss.text.includes('#ffc107') && styleCss.text.includes('#e53935'));
+    // Cliente: o visual de murcha no 'atrisk' vale para TODAS as plantas
+    // (Mestre, 2026-12-09) — a Irene usa a foto de murchinha; Helen,
+    // Pastoral, Sweet e Chia (sem foto de murchinha) usam o tratamento
+    // de murcha na foto do estágio. Avalia a função de verdade, com os
+    // dados reais das plantas (a mesma função alimenta a tela inicial e
+    // a visão "Meu orquidário virtual").
+    const fnStart = appJs2.text.indexOf('function gardenPlantHTML(plant, stage, garden) {');
+    const fnEnd = appJs2.text.indexOf('\n}\n', fnStart);
+    const gardenPlantHTML = new Function('mascotSVG', `${appJs2.text.slice(fnStart, fnEnd + 3)}; return gardenPlantHTML;`)(() => '<svg/>');
+    const atriskGarden = { state: 'atrisk', waterLevel: 150, fertilizerLevel: 100 };
+    const wiltedGarden = { state: 'wilted', waterLevel: 0, fertilizerLevel: 70 };
+    const healthyGarden = { state: 'healthy', waterLevel: 80, fertilizerLevel: 80 };
+    const deadGarden = { state: 'dead', deadCause: 'excess', waterLevel: 200, fertilizerLevel: 100 };
+    const floweredGarden = { state: 'flowered', waterLevel: 90, fertilizerLevel: 90 };
+    const noWiltPhoto = ['helen', 'sweet', 'pastoral', 'chia'];
+    const atriskOk = noWiltPhoto.every((id) => {
+      const h = gardenPlantHTML(byId[id], 3, atriskGarden);
+      return h.includes('wilted-fx') && h.includes(byId[id].stages[2]) && !h.includes('morta');
+    });
+    check('150% de um só: Helen, Sweet, Pastoral e Chia mostram a murcha (wilted-fx na foto do estágio)', atriskOk, JSON.stringify(noWiltPhoto.map((id) => gardenPlantHTML(byId[id], 3, atriskGarden))));
+    const ireneAtrisk = gardenPlantHTML(byId.irene, 3, atriskGarden);
+    check('150% de um só: Irene continua usando a foto de murchinha', ireneAtrisk.includes('irene-murchinha.png') && !ireneAtrisk.includes('wilted-fx'), ireneAtrisk);
+    check('murchinha por falta também usa o tratamento nas plantas sem foto', noWiltPhoto.every((id) => gardenPlantHTML(byId[id], 3, wiltedGarden).includes('wilted-fx')));
+    check('planta saudável não leva o tratamento de murcha', noWiltPhoto.every((id) => {
+      const h = gardenPlantHTML(byId[id], 3, healthyGarden);
+      return !h.includes('wilted-fx') && h.includes(byId[id].stages[2]);
+    }));
+    check('planta morta continua mostrando a foto de morta (sem wilted-fx)', noWiltPhoto.every((id) => {
+      const h = gardenPlantHTML(byId[id], 3, deadGarden);
+      return h.includes('morta') && !h.includes('wilted-fx');
+    }));
+    check('planta florida não leva o tratamento de murcha', noWiltPhoto.every((id) => {
+      const h = gardenPlantHTML(byId[id], 3, floweredGarden);
+      return !h.includes('wilted-fx') && h.includes(byId[id].stages[4]);
+    }));
+    check('style.css tem o tratamento de murcha (wilted-fx)', styleCss.text.includes('.wilted-fx') && styleCss.text.includes('grayscale') && styleCss.text.includes('brightness'));
 
     console.log('== Desistir da rodada ==');
     const regC = await req('POST', '/api/auth/register', {
