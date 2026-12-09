@@ -350,6 +350,16 @@ async function waitReady() {
     const appJs2 = await req('GET', '/app.js');
     check('app.js mostra a posição no ranking e a revisão das erradas', appJs2.status === 200 && appJs2.text.includes('Você está em') && appJs2.text.includes('lugar no ranking') && appJs2.text.includes('Você ainda não está no ranking') && appJs2.text.includes('result-wrong'));
 
+    console.log('== Orquidário virtual (visão) ==');
+    check('tela inicial tem o botão e a tela do orquidário virtual', home.text.includes('id="btn-garden"') && home.text.includes('Meu orquidário virtual') && home.text.includes('id="screen-garden"') && home.text.includes('id="garden-grid"'));
+    check('app.js renderiza a visão do orquidário (grade, pronta para vários vasos)', appJs2.text.includes('renderGardenView') && appJs2.text.includes('garden-grid') && appJs2.text.includes('garden-pot'));
+    check('visão usa a arte de estágio e o estado do jardim (murchinha/morta/nome só com flor)', appJs2.text.includes('gardenPlantHTML(plant, me.stage, g)') && appJs2.text.includes('gardenStatusText(g)') && appJs2.text.includes('Sua orquídea'));
+
+    console.log('== Animação de regar/adubar ==');
+    check('app.js tem a animação de cuidado (gotas e grânulos)', appJs2.text.includes('playCareAnimation') && appJs2.text.includes('fx-drop') && appJs2.text.includes('fx-granule') && appJs2.text.includes('💧'));
+    const styleCss = await req('GET', '/style.css');
+    check('style.css tem a animação de queda (fx-fall)', styleCss.status === 200 && styleCss.text.includes('@keyframes fx-fall') && styleCss.text.includes('.care-fx'));
+
     console.log('== Desistir da rodada ==');
     const regC = await req('POST', '/api/auth/register', {
       name: 'Catarina Teste', phone: '(41) 98765-4321', password: 'teste123', email: 'catarina@exemplo.com',
@@ -382,6 +392,45 @@ async function waitReady() {
     check('desistir sem partida em andamento é recusado (400)', abandonAgain.status === 400, JSON.stringify(abandonAgain.json));
     const startC2 = await req('POST', '/api/run/start', {}, tokenC);
     check('depois de desistir dá para começar uma partida nova', startC2.status === 200 && startC2.json.stepIndex === 0 && startC2.json.runId !== startC.json.runId, JSON.stringify(startC2.json));
+
+    console.log('== Aviso de ultrapassagem no ranking ==');
+    // A jogadora B está em 2º (320 pts). Abrir o jogo grava a posição vista.
+    const meB1 = await req('GET', '/api/me', null, tokenB);
+    check('primeira abertura: sem aviso (sem posição anterior)', meB1.json && meB1.json.overtake === null && meB1.json.ranking && meB1.json.ranking.rank === 2, JSON.stringify(meB1.json && { overtake: meB1.json.overtake, ranking: meB1.json.ranking }));
+    // A jogadora C termina uma partida perfeita (450 pts) e passa a B.
+    let lastC = null;
+    for (let i = 0; i < DATA.STEPS.length; i++) {
+      const step = DATA.STEPS[i];
+      const item = step.kind === 'quiz'
+        ? DATA.QUESTIONS.find((q) => q.id === step.ref)
+        : DATA.PESTS.find((p) => p.id === step.ref);
+      const ci = DATA.presentedOptions(item, startC2.json.runId, i).correctIndex;
+      lastC = await req('POST', '/api/run/answer', { optionIndex: ci, elapsedSeconds: 600 + i }, tokenC);
+      if (lastC.status !== 200) { check(`partida C resposta ${i + 1}`, false, JSON.stringify(lastC.json)); break; }
+    }
+    check('partida C terminada (gabarito, 450 pts)', lastC.json.finished && lastC.json.finished.perfect === true && lastC.json.finished.points === 450, JSON.stringify(lastC.json.finished));
+    const meB2 = await req('GET', '/api/me', null, tokenB);
+    check('B foi ultrapassada: aviso de 2º para 3º', meB2.json && meB2.json.overtake && meB2.json.overtake.from === 2 && meB2.json.overtake.to === 3 && meB2.json.ranking && meB2.json.ranking.rank === 3, JSON.stringify(meB2.json && { overtake: meB2.json.overtake, ranking: meB2.json.ranking }));
+    const meB3 = await req('GET', '/api/me', null, tokenB);
+    check('aviso aparece uma vez só (segunda abertura sem aviso)', meB3.json && meB3.json.overtake === null, JSON.stringify(meB3.json && meB3.json.overtake));
+    // Melhorar a posição não mostra aviso.
+    const startB2 = await req('POST', '/api/run/start', {}, tokenB);
+    let lastB2 = null;
+    for (let i = 0; i < DATA.STEPS.length; i++) {
+      const step = DATA.STEPS[i];
+      const item = step.kind === 'quiz'
+        ? DATA.QUESTIONS.find((q) => q.id === step.ref)
+        : DATA.PESTS.find((p) => p.id === step.ref);
+      const ci = DATA.presentedOptions(item, startB2.json.runId, i).correctIndex;
+      lastB2 = await req('POST', '/api/run/answer', { optionIndex: ci, elapsedSeconds: 5 + i }, tokenB);
+      if (lastB2.status !== 200) { check(`replay B resposta ${i + 1}`, false, JSON.stringify(lastB2.json)); break; }
+    }
+    check('replay B: gabarito em 24s', lastB2.json.finished && lastB2.json.finished.perfect === true && lastB2.json.finished.points === 450, JSON.stringify(lastB2.json.finished));
+    const meB4 = await req('GET', '/api/me', null, tokenB);
+    check('melhorar a posição não mostra aviso (B em 1º)', meB4.json && meB4.json.overtake === null && meB4.json.ranking && meB4.json.ranking.rank === 1, JSON.stringify(meB4.json && { overtake: meB4.json.overtake, ranking: meB4.json.ranking }));
+    check('sem posição no ranking não há aviso', meE.json && meE.json.overtake === null, JSON.stringify(meE.json && meE.json.overtake));
+    check('tela inicial tem o aviso de ultrapassagem (dispensável)', home.text.includes('id="home-overtake"') && home.text.includes('Entendi, vou jogar de novo!'));
+    check('app.js mostra o aviso com a posição anterior e a atual', appJs2.text.includes('Você foi ultrapassado') && appJs2.text.includes('recuperar sua posição'));
 
     console.log('== Trocar senha (logado) ==');
     const changeWrong = await req('POST', '/api/change-password', { currentPassword: 'errada', newPassword: 'novasenha', confirmPassword: 'novasenha' }, tokenB);

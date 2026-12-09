@@ -309,11 +309,87 @@ async function gardenCare(kind) {
   try {
     const data = await api(kind === 'w' ? '/api/garden/water' : '/api/garden/feed', { method: 'POST' });
     me.garden = data.garden;
-    renderHome();
+    // Animação de regar/adubar: gotas de água ou grânulos de adubo
+    // caindo em cima da planta por ~1s, e só depois a barrinha enche.
+    // A lógica de rega/adubo não muda — só o visual.
+    playCareAnimation(kind);
+    await new Promise((r) => setTimeout(r, 1200));
+    // Se a visão do orquidário estiver aberta, atualiza ela; senão, a home.
+    if ($('screen-garden').classList.contains('active')) renderGardenView();
+    else renderHome();
   } catch (ex) { alert(ex.message); }
+}
+
+// Gotas (regar) ou grânulos (adubar) caindo em cima da planta que está
+// visível — na tela inicial ou na visão do orquidário. Só CSS/JS, sem
+// biblioteca; não trava a ação (a rega/adubo já foi registrada).
+function playCareAnimation(kind) {
+  const box = document.querySelector('.screen.active .mascot-box');
+  if (!box) return;
+  const fx = document.createElement('div');
+  fx.className = 'care-fx';
+  for (let i = 0; i < 10; i++) {
+    const s = document.createElement('span');
+    if (kind === 'w') {
+      s.className = 'fx-drop';
+      s.textContent = '💧';
+    } else {
+      s.className = 'fx-granule';
+    }
+    s.style.left = `${8 + Math.random() * 84}%`;
+    s.style.animationDelay = `${Math.random() * 0.25}s`;
+    fx.appendChild(s);
+  }
+  box.appendChild(fx);
+  setTimeout(() => fx.remove(), 1500);
 }
 $('btn-water').onclick = () => gardenCare('w');
 $('btn-feed').onclick = () => gardenCare('f');
+
+// ---------- orquidário virtual (visão com todos os vasos) ----------
+// Hoje é um vaso só: a planta do jardim, por jogador, com o estado atual
+// (imagem do estágio, barrinhas, murchinha/morta, nome só depois que
+// floresce). A grade já está pronta para vários vasos — a Fase 2 vai
+// adicionar um vaso por fase, sem redesenhar a tela. A arte da bancada
+// com as plantinhas (que o Mestre vai mandar) vai substituir a exibição
+// depois. O modelo de dados continua por jogador (nada de vaso por
+// planta ainda — isso vem com a Fase 2 / multi-vaso).
+$('btn-garden').onclick = () => { renderGardenView(); show('screen-garden'); };
+$('btn-garden-back').onclick = () => renderHome();
+
+function renderGardenView() {
+  const p = me.player;
+  const plant = plantById(p.mascotPlantId);
+  const g = me.garden;
+  const grid = $('garden-grid');
+  grid.innerHTML = '';
+  if (!plant || !g) {
+    grid.innerHTML = '<p>Você ainda não tem planta no orquidário. Escolha uma para começar!</p>';
+    return;
+  }
+  const label = g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
+  const dead = g.state === 'dead';
+  const d = document.createElement('div');
+  d.className = 'card garden-pot';
+  d.innerHTML = `
+    <div class="mascot-box">${gardenPlantHTML(plant, me.stage, g)}</div>
+    <div class="stage-name" style="text-align:center">${me.stageName} — ${escapeHtml(label)}</div>
+    <p style="text-align:center;margin:6px 0">${escapeHtml(gardenStatusText(g))}</p>
+    ${dead ? '<p class="garden-dead">Jogue novamente para ganhar outra orquídea</p>' : `
+    <div class="garden-bars">
+      <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div class="fill-water" style="width:${g.waterLevel}%"></div></div><span>${g.waterLevel}%</span></div>
+      <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div class="fill-feed" style="width:${g.fertilizerLevel}%"></div></div><span>${g.fertilizerLevel}%</span></div>
+    </div>
+    <div class="garden-care">
+      <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${g.waterLevel >= 100 ? '💧 Cheia ✓' : '💧 Regar'}</button>
+      <button class="btn-secondary" type="button" data-kind="f" ${g.canFeed ? '' : 'disabled'}>${g.fertilizerLevel >= 100 ? '🌿 Cheio ✓' : '🌿 Adubar'}</button>
+    </div>`}
+  `;
+  d.querySelectorAll('button[data-kind]').forEach((b) => {
+    b.onclick = () => gardenCare(b.getAttribute('data-kind'));
+  });
+  grid.appendChild(d);
+}
 
 function renderHome() {
   const p = me.player;
@@ -332,6 +408,16 @@ function renderHome() {
   $('home-rank').textContent = rk
     ? `🏆 Você está em ${rk.rank}º lugar no ranking — ${rk.points} pts em ${fmtTime(rk.time)}`
     : 'Você ainda não está no ranking — jogue para entrar!';
+  // Aviso de ultrapassagem: só aparece quando a posição piorou desde a
+  // última vez que o jogador abriu o jogo (o servidor já atualizou a
+  // última posição vista, então o aviso aparece uma vez por ultrapassagem).
+  const ov = me.overtake;
+  if (ov) {
+    $('home-overtake-text').textContent = `Você foi ultrapassado! Você estava em ${ov.from}º e agora está em ${ov.to}º lugar. Jogue de novo para recuperar sua posição!`;
+    $('home-overtake').style.display = 'block';
+  } else {
+    $('home-overtake').style.display = 'none';
+  }
   // Desistir da rodada só aparece quando há uma partida em andamento.
   $('btn-abandon').style.display = me.activeRun ? 'block' : 'none';
   // Rever o que errou só aparece quando há uma partida terminada.
@@ -364,6 +450,8 @@ $('btn-play').onclick = () => {
   if (me.activeRun) startGame();
   else show('screen-howto');
 };
+$('btn-overtake-ok').onclick = () => { $('home-overtake').style.display = 'none'; };
+
 $('btn-howto-play').onclick = startGame;
 $('btn-howto-back').onclick = () => renderHome();
 

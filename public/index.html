@@ -93,10 +93,15 @@
       <p style="text-align:center;margin:4px 0" id="home-cards-count"></p>
       <p style="text-align:center;margin:4px 0;font-weight:700" id="home-rank"></p>
     </div>
+    <div id="home-overtake" class="overtake" style="display:none">
+      <p id="home-overtake-text"></p>
+      <button class="btn-ghost" id="btn-overtake-ok" type="button">Entendi, vou jogar de novo!</button>
+    </div>
     <button class="btn-primary" id="btn-play" type="button">▶ Jogar</button>
     <button class="btn-danger" id="btn-abandon" type="button" style="display:none">🔁 Começar de novo</button>
     <button class="btn-secondary" id="btn-last-result" type="button" style="display:none">📝 Ver o que errei na última partida</button>
     <button class="btn-secondary" id="btn-ranking" type="button">🏆 Ver o ranking</button>
+    <button class="btn-secondary" id="btn-garden" type="button">🌿 Meu orquidário virtual</button>
     <button class="btn-ghost" id="btn-refer" type="button">📣 Indicar amigos</button>
     <button class="btn-ghost" id="btn-account" type="button">⚙️ Minha conta</button>
     <div id="account-box" style="display:none">
@@ -194,6 +199,14 @@
     <button class="btn-ghost" id="btn-result-refer" type="button">📣 Indicar amigos</button>
     <button class="btn-primary" id="btn-replay" type="button">🔁 Jogar de novo</button>
     <button class="btn-secondary" id="btn-result-home" type="button">Voltar ao início</button>
+  </section>
+
+  <!-- Orquidário virtual (visão com todos os vasos) -->
+  <section id="screen-garden" class="screen">
+    <h1>🌿 Meu orquidário virtual</h1>
+    <p>Todas as suas orquídeas em um só lugar. Regue e adube para elas não murcharem.</p>
+    <div class="garden-grid" id="garden-grid"></div>
+    <button class="btn-secondary" id="btn-garden-back" type="button">Voltar ao início</button>
   </section>
 
   <!-- Ranking -->

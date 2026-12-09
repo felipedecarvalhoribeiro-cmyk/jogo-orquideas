@@ -37,7 +37,8 @@ db.exec(`
     garden_dead INTEGER NOT NULL DEFAULT 0,
     garden_log TEXT NOT NULL DEFAULT '[]',
     garden_flowered INTEGER NOT NULL DEFAULT 0,
-    email TEXT
+    email TEXT,
+    last_seen_rank INTEGER
   );
   CREATE TABLE IF NOT EXISTS password_resets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,6 +89,7 @@ db.exec(`
     ['garden_log', "TEXT NOT NULL DEFAULT '[]'"],
     ['garden_flowered', 'INTEGER NOT NULL DEFAULT 0'],
     ['email', 'TEXT'],
+    ['last_seen_rank', 'INTEGER'],
   ];
   for (const [name, type] of gardenCols) {
     if (!cols.includes(name)) db.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);

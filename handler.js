@@ -439,6 +439,21 @@ async function handleApi(req, res, pathname) {
     // A flor (estágio 5) aparece quando o orquidário está florido
     // (gabarito ou 4 semanas de cuidado); senão, o estágio do desafio.
     const stage = garden && garden.state === 'flowered' ? 5 : mascotStage(player, activeRun);
+    const ranking = await myRankingInfo(player.id);
+    // Aviso de ultrapassagem (Mestre, 2026-12-09): se a posição no
+    // ranking piorou desde a última vez que o jogador abriu o jogo
+    // (last_seen_rank), avisa na tela inicial — uma vez por
+    // ultrapassagem, tom amigável. A última vista é atualizada aqui
+    // mesmo (quando a tela inicial carrega), então o aviso não aparece
+    // toda vez, só quando piorar de novo. Sem posição no ranking
+    // (sem rodada terminada) não há o que comparar.
+    let overtake = null;
+    if (ranking && player.last_seen_rank != null && ranking.rank > player.last_seen_rank) {
+      overtake = { from: player.last_seen_rank, to: ranking.rank };
+    }
+    if (ranking && ranking.rank !== player.last_seen_rank) {
+      await store.updatePlayer(player.id, { last_seen_rank: ranking.rank });
+    }
     return sendJson(res, 200, {
       player: publicPlayer(player),
       stage,
@@ -447,7 +462,8 @@ async function handleApi(req, res, pathname) {
       // Posição no ranking (null quando ainda não terminou nenhuma partida)
       // e o resultado da última partida terminada (com as erradas), para
       // rever o que errou mesmo depois de atualizar a página.
-      ranking: await myRankingInfo(player.id),
+      ranking,
+      overtake,
       lastResult: await lastFinishedSummary(player.id),
       activeRun: activeRun
         ? {
