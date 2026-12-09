@@ -414,11 +414,13 @@ function renderGardenView() {
   }
   // Bancada com 9 lugares (Mestre, 2026-12-09): 3 prateleiras × 3 vasos.
   // A primeira planta fica no primeiro lugar, a segunda no segundo, e
-  // assim por diante — cada fase nova ganha um vaso. O modelo do jardim
-  // ainda é uma planta por jogador (multi-vaso vem com a Fase 2): só o
-  // 1º lugar está ocupado, com a imagem do estágio, o nome (só depois
-  // que floresce), as barrinhas e os botões de cuidado; os outros 8
-  // lugares ficam vazios até as próximas fases.
+  // assim por diante — cada fase nova ganha um vaso. Os vasos ficam
+  // SENTADOS NA BANCADA: cada prateleira tem uma tábua de madeira embaixo
+  // onde os vasos apoiam. O modelo do jardim ainda é uma planta por
+  // jogador (multi-vaso vem com a Fase 2): só o 1º lugar está ocupado,
+  // com a imagem do estágio, o nome (só depois que floresce), as
+  // barrinhas e os botões de cuidado; os outros 8 lugares ficam vazios
+  // até as próximas fases.
   const label = g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
   const dead = g.state === 'dead';
   const shortState = dead
@@ -468,6 +470,10 @@ function renderGardenView() {
         row.appendChild(d);
       }
     }
+    // Tábua da prateleira: os vasos ficam sentados nela.
+    const plank = document.createElement('div');
+    plank.className = 'bench-plank';
+    row.appendChild(plank);
     bench.appendChild(row);
   }
   grid.appendChild(bench);
