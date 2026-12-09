@@ -195,7 +195,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .unlock-photo { width: 100%; max-width: 320px; display: block; margin: 0 auto; }
 .result-big { font-size: 30px; font-weight: 800; text-align: center; color: var(--yellow); margin: 10px 0; }
 .result-line { font-size: 19px; text-align: center; margin: 6px 0; }
-#achievement-canvas { width: 100%; border-radius: var(--radius); border: 3px solid var(--yellow); }
+#achievement-img { width: 100%; border-radius: var(--radius); border: 3px solid var(--yellow); }
 
 .rank-row {
   display: flex; justify-content: space-between; gap: 8px;

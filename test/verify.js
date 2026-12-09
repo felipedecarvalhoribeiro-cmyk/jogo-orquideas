@@ -261,6 +261,8 @@ async function waitReady() {
     check('texto de indicar amigos contém o link público', referText.includes(BASE_URL));
     check('tela inicial não promete cupom', !home.text.includes('15%') && !home.text.includes('cupom'));
     check('tela de instruções existe (como jogar + tempo no ranking)', home.text.includes('Como jogar') && home.text.includes('O tempo conta') && home.text.includes('quem foi mais rápido fica na frente'));
+    const card = await req('GET', '/assets/mestre-das-cattleyas.jpg');
+    check('carta de conquista (Mestre das Cattleyas) existe e é servida', card.status === 200 && home.text.includes('mestre-das-cattleyas.jpg'));
     const appJs = await req('GET', '/app.js');
     check('app.js não promete cupom no final', appJs.status === 200 && !appJs.text.includes('cupom de 15%') && !appJs.text.includes('15% de desconto'));
 

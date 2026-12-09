@@ -503,102 +503,33 @@ function showResult(fin) {
     $('result-flower').textContent = 'Sua orquídea ainda não floresceu. Jogue de novo para tentar o gabarito!';
   }
   $('btn-replay').style.display = 'block';
-  // A imagem de conquista agora é só um parabéns para compartilhar, sem
-  // prêmio: aparece em todo gabarito, não só no primeiro.
+  // A carta de conquista é a arte do Mestre ("Você é o Mestre das
+  // Cattleyas"), uma imagem fixa: aparece em todo gabarito.
   if (fin.perfect) {
     $('result-achievement').style.display = 'block';
-    drawAchievement(fin);
   } else {
     $('result-achievement').style.display = 'none';
   }
   show('screen-result');
 }
 
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-async function drawAchievement(fin) {
-  const canvas = $('achievement-canvas');
-  const ctx = canvas.getContext('2d');
-  const W = 1080, H = 1350;
-  ctx.fillStyle = '#0d2e45';
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#f7eb43';
-  ctx.lineWidth = 14;
-  ctx.strokeRect(20, 20, W - 40, H - 40);
-
-  try {
-    const logo = await loadImage('/assets/marca.jpg');
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(W / 2, 250, 150, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(logo, W / 2 - 150, 100, 300, 300);
-    ctx.restore();
-    ctx.strokeStyle = '#f7eb43';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.arc(W / 2, 250, 150, 0, Math.PI * 2);
-    ctx.stroke();
-  } catch (e) { /* sem logo, segue o texto */ }
-
-  const plant = plantById(me.player.mascotPlantId);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#f7eb43';
-  ctx.font = 'bold 54px Arial';
-  ctx.fillText('Venceu o Desafio', W / 2, 520);
-  ctx.fillText('Mais Orquídeas', W / 2, 585);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 52px Arial';
-  ctx.fillText(me.player.name, W / 2, 680);
-  ctx.font = '40px Arial';
-  ctx.fillText(`${fin.points} pontos  •  ${fmtTime(fin.elapsedSeconds)}`, W / 2, 750);
-
-  try {
-    const photo = await loadImage(plant.photo);
-    // Recorta um quadrado do centro da foto (sem achatar) para caber no
-    // círculo — as artes das cartas são verticais (9:16).
-    const side = Math.min(photo.naturalWidth, photo.naturalHeight);
-    const sx = (photo.naturalWidth - side) / 2;
-    const sy = (photo.naturalHeight - side) / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(W / 2, 950, 130, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(photo, sx, sy, side, side, W / 2 - 130, 820, 260, 260);
-    ctx.restore();
-  } catch (e) { /* sem foto, segue */ }
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 38px Arial';
-  ctx.fillText('Jogue também!', W / 2, 1220);
-  ctx.font = '28px Arial';
-  ctx.fillStyle = '#b9d2e0';
-  ctx.fillText(baseUrl, W / 2, 1265);
-
-  canvas._blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+async function achievementBlob() {
+  const res = await fetch('/assets/mestre-das-cattleyas.jpg');
+  return res.blob();
 }
 
 $('btn-share-achievement').onclick = async () => {
-  const canvas = $('achievement-canvas');
-  const blob = canvas._blob || (await new Promise((res) => canvas.toBlob(res, 'image/png')));
-  const text = `${me.player.name} venceu o desafio das orquídeas! 🌸 Jogue também: ${baseUrl}`;
-  await shareFile(blob, 'conquista-maisorquideas.png', text);
+  const blob = await achievementBlob();
+  const text = `${me.player.name} venceu o desafio das orquídeas e virou o Mestre das Cattleyas! 🌸 Jogue também: ${baseUrl}`;
+  await shareFile(blob, 'mestre-das-cattleyas.jpg', text);
 };
 
 $('btn-download-achievement').onclick = async () => {
-  const canvas = $('achievement-canvas');
-  const blob = canvas._blob || (await new Promise((res) => canvas.toBlob(res, 'image/png')));
+  const blob = await achievementBlob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'conquista-maisorquideas.png';
+  a.download = 'mestre-das-cattleyas.jpg';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };
