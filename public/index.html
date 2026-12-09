@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Desafio Mais Orquídeas — Aprenda cultivando, colecionando cartas</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
 <div id="app">
@@ -17,6 +20,7 @@
     </div>
     <h1>Desafio Mais Orquídeas 🌸</h1>
     <p>Aprenda a cultivar orquídeas, responda, ganhe as cartas das Cattleyas clássicas e faça sua planta florescer.</p>
+    <div class="card">
     <div class="tabs">
       <button id="tab-login" class="on" type="button">Entrar</button>
       <button id="tab-register" type="button">Criar conta</button>
@@ -55,6 +59,7 @@
         </div>
         <p class="small" id="forgot-msg"></p>
       </div>
+    </div>
     </div>
     <p class="small">Seu progresso, suas cartas e seu orquidário virtual ficam salvos na sua conta. É só entrar com o mesmo número que tudo volta.</p>
   </section>
@@ -205,6 +210,7 @@
   <section id="screen-garden" class="screen">
     <h1>🌿 Meu orquidário virtual</h1>
     <p>Todas as suas orquídeas em um só lugar. Regue e adube para elas não murcharem.</p>
+    <img class="garden-bench" src="/assets/bancada.jpg" alt="Bancada do orquidário virtual">
     <div class="garden-grid" id="garden-grid"></div>
     <button class="btn-secondary" id="btn-garden-back" type="button">Voltar ao início</button>
   </section>

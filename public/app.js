@@ -33,6 +33,9 @@ async function api(path, opts = {}) {
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
   $(id).classList.add('active');
+  // PREVIEW identidade: o fundo muda por tela (menu amarelo vivo com
+  // flores nas bordas; telas de jogo amarelo com flores). Só visual.
+  document.body.dataset.screen = id;
   window.scrollTo(0, 0);
 }
 
