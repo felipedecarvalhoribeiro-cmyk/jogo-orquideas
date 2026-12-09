@@ -609,6 +609,7 @@ async function waitReady() {
     const appJs = await req('GET', '/app.js');
     check('app.js não promete cupom no final', appJs.status === 200 && !appJs.text.includes('cupom de 15%') && !appJs.text.includes('15% de desconto'));
     check('alerta de nível existe (dica de regar/adubar ao subir de estágio)', appJs.status === 200 && home.text.includes('unlock-tip') && appJs.text.includes('Regue e adube para fazer a semente brotar') && appJs.text.includes('Regue e adube para ela continuar com flor'));
+    check('ranking só tem Voltar ao início, sem botão Voltar (Mestre, 2026-12-09)', home.text.includes('btn-ranking-home') && !home.text.includes('btn-ranking-back') && appJs.status === 200 && !appJs.text.includes('btn-ranking-back'));
 
     console.log(`\nResultado: ${passed} passaram, ${failed} falharam.`);
     process.exitCode = failed ? 1 : 0;

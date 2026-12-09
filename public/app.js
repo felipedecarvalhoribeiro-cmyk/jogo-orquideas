@@ -719,7 +719,6 @@ $('btn-ranking').onclick = () => renderRanking('screen-home');
 $('btn-refer').onclick = referFriends;
 $('btn-result-ranking').onclick = () => renderRanking('screen-result');
 $('btn-result-refer').onclick = referFriends;
-$('btn-ranking-back').onclick = () => (lastResult ? show('screen-result') : renderHome());
 $('btn-ranking-home').onclick = () => enterApp();
 $('btn-result-home').onclick = () => enterApp();
 
