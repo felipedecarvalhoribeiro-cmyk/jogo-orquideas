@@ -221,12 +221,14 @@ button:disabled { opacity: 0.55; cursor: default; }
 .bench-slot .garden-bar-row span:last-child { width: 34px; font-size: 12px; }
 .bench-slot .garden-care { flex-direction: column; gap: 4px; margin: 6px 0; }
 .bench-slot .garden-care button { font-size: 13px; padding: 8px 4px; margin: 2px 0; max-width: none; }
-.bench-empty { background: #f4efc9; border-style: dashed; }
-.bench-empty-pot {
-  width: 64px; height: 64px; margin: 6px auto; border-radius: 50%;
-  border: 3px dashed var(--muted-dark); background: #fff;
-  display: flex; align-items: center; justify-content: center; font-size: 30px;
+/* Lugar vazio (Mestre, 2026-12-09): só um espaço vazio na prateleira,
+   sem vaso e sem ícone — o vaso com a planta aparece quando a pessoa
+   ganha a planta daquela fase. */
+.bench-empty {
+  background: rgba(244, 239, 201, 0.55); border-style: dashed;
+  min-height: 150px; display: flex; align-items: center; justify-content: center;
 }
+.bench-empty-label { font-size: 13px; font-weight: 800; color: var(--muted-dark); text-align: center; }
 .garden-pot { margin: 0; }
 /* Bancada do orquidário (arte gerada para o preview — o Mestre ainda vai
    mandar a foto da bancada dele para substituir a exibição depois). */
@@ -269,26 +271,27 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .map-status { text-align: center; font-weight: 800; color: var(--dark); margin: 4px 0 12px; }
 
-/* Trilha das fases (Mestre, 2026-12-09): o mapa é um caminho de jardim
-   — a foto da trilha na estufa ao fundo, e em volta de cada parada um
-   monte de plantinhas: catleiazinhas no nível 1, as outras orquídeas
-   (genéricas, placeholder) no nível 2. Cada parada é um cartão claro
-   para o texto ficar legível sobre a foto. */
+/* Trilha das fases (Mestre, 2026-12-09): mapinha 2D cartoon visto de
+   cima, estilo Candy Crush — um jardim cartoon ao fundo e um caminho
+   sinuoso de bolinhas por cima dele. Cada nível é uma bolinha no
+   caminho: o nó do nível 1 cercado de catleiazinhas, o do nível 2
+   cercado das outras orquídeas (genéricas, placeholder). O caminho é um
+   SVG (pontilhado branco com borda escura) para as bolinhas ficarem
+   exatamente sobre ele; as paradas são posicionadas por % no mapa. */
 .path {
-  position: relative; padding: 16px 8px 14px;
+  position: relative; height: 560px; padding: 0;
   background: url('/assets/trilha-fundo.jpg') center / cover;
   border: 4px solid var(--dark); border-radius: var(--radius);
   box-shadow: 0 4px 0 rgba(13, 46, 69, 0.18);
+  overflow: hidden;
 }
-.path::before {
-  content: ''; position: absolute; left: 50%; top: 12px; bottom: 12px;
-  border-left: 3px dotted rgba(255, 255, 255, 0.9); transform: translateX(-50%);
+.path-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.path-stop {
+  position: absolute; z-index: 1; width: 150px;
+  transform: translate(-50%, -50%);
 }
-.path-stop { position: relative; display: flex; margin-bottom: 14px; }
-.path-stop:last-child { margin-bottom: 0; }
-.path-stop.pos-left { justify-content: flex-start; padding-left: 4%; }
-.path-stop.pos-right { justify-content: flex-end; padding-right: 4%; }
-.path-stop.pos-center { justify-content: center; }
+.path-stop.node-1 { left: 26%; top: 23%; }
+.path-stop.node-2 { left: 74%; top: 69%; }
 .path-stop-inner {
   display: flex; flex-direction: column; align-items: center; width: 150px; text-align: center;
   background: rgba(255, 254, 244, 0.94);
@@ -306,9 +309,11 @@ button:disabled { opacity: 0.55; cursor: default; }
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 .path-node {
-  position: relative; width: 84px; height: 84px; border-radius: 50%;
-  border: 4px solid var(--dark); background: #fff;
+  position: relative; width: 92px; height: 92px; border-radius: 50%;
+  border: 4px solid var(--dark);
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #fffbe8 45%, #ffe9a8 100%);
   display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 0 rgba(13, 46, 69, 0.25), inset 0 -6px 10px rgba(13, 46, 69, 0.12);
 }
 .path-node img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .path-node.locked { border-style: dashed; border-color: #7a97a8; background: #eef3d8; }

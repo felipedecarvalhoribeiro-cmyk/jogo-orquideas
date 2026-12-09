@@ -456,12 +456,14 @@ function renderGardenView() {
         });
         row.appendChild(d);
       } else {
+        // Lugar vazio (Mestre, 2026-12-09): só um espaço vazio na
+        // prateleira, sem vaso e sem ícone de vasinho — o vaso com a
+        // planta só aparece aqui quando a pessoa ganha a planta daquela
+        // fase (1ª planta no 1º lugar, 2ª no 2º, e assim por diante).
         const d = document.createElement('div');
         d.className = 'card bench-slot bench-empty';
         d.innerHTML = `
-          <div class="bench-empty-pot">🪴</div>
-          <div class="stage-name" style="text-align:center">Lugar ${n + 1}</div>
-          <p class="small" style="text-align:center">Lugar vazio — a próxima fase ganha um vaso aqui</p>
+          <div class="bench-empty-label">Lugar ${n + 1}</div>
         `;
         row.appendChild(d);
       }
@@ -607,22 +609,32 @@ $('btn-change-password').onclick = async () => {
   }
 };
 
-// ---------- mapa das fases (caminho sinuoso, estilo Candy Crush) ----------
+// ---------- mapa das fases (mapinha 2D cartoon, estilo Candy Crush) ----------
 // Uma parada por ESPÉCIE/desafio, não uma por carta: o desafio das
 // Cattleyas (Fase 1, com as 5 cartas dentro dele) é a primeira bolinha;
 // a Fase 2 é a próxima espécie, ainda mistério. As cartas ficam na
 // coleção "Suas cartas" abaixo do mapa.
+// O mapa é visto de cima (Mestre, 2026-12-09): um jardim cartoon com um
+// caminho sinuoso de bolinhas, e cada nível é uma bolinha no caminho —
+// o nó do nível 1 cercado de catleiazinhas, o do nível 2 cercado das
+// outras plantas. O caminho é um SVG por cima do fundo (um jardim
+// cartoon visto de cima, sem caminho pintado), para as bolinhas ficarem
+// exatamente sobre ele.
 function renderMap(p, unlocked) {
   const done = !!p.completedChallenge;
-  // Trilha com cenário (Mestre, 2026-12-09): o mapa é um caminho de
-  // jardim — em volta do nível 1, um monte de catleiazinhas (as 5 flores
-  // da Fase 1); em volta do nível 2, as outras plantas (a Fase 2 ainda é
-  // mistério — orquídeas genéricas como placeholder).
   const cattleyaFlowers = plants.map((pl) => pl.stages && pl.stages[4]).filter(Boolean);
   const cluster1 = cattleyaFlowers.map((src) => `<img src="${src}" alt="Cattleya">`).join('');
+  // Caminho sinuoso (em % do mapa): começa no topo, passa pela bolinha
+  // da Fase 1 (26%, 23%), serpenteia até a bolinha da Fase 2 (74%, 69%)
+  // e termina embaixo. As paradas ficam centradas nesses pontos.
+  const pathD = 'M 50 2 C 50 12, 26 14, 26 23 C 26 45, 74 47, 74 69 C 74 82, 50 88, 50 98';
   let html = '';
+  html += `<svg class="path-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${pathD}" fill="none" stroke="#0d2e45" stroke-width="3" stroke-linecap="round" opacity="0.3"/>
+    <path d="${pathD}" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="0.1 2.2" stroke-linecap="round"/>
+  </svg>`;
   // Parada 1: o desafio das Cattleyas (Fase 1)
-  html += `<div class="path-stop pos-left">
+  html += `<div class="path-stop node-1">
     <div class="path-stop-inner">
       <div class="trail-cluster">${cluster1}</div>
       ${!done ? '<div class="path-here">📍 Você está aqui</div>' : ''}
@@ -632,7 +644,7 @@ function renderMap(p, unlocked) {
     </div>
   </div>`;
   // Parada 2: a próxima espécie (Fase 2, mistério)
-  html += `<div class="path-stop pos-right locked">
+  html += `<div class="path-stop node-2 locked">
     <div class="path-stop-inner">
       <img class="trail-cluster-img" src="/assets/trilha-misterio.png" alt="Orquídeas da Fase 2">
       ${done ? '<div class="path-here">📍 Você está aqui</div>' : ''}
