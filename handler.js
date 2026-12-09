@@ -126,17 +126,35 @@ function gardenState(player) {
   }
   const wateredToday = log.some((e) => e.t === 'w' && e.d === today);
   const fedToday = log.some((e) => e.t === 'f' && e.d === today);
-  const base = { streak: gardenStreak(log), canWater: false, canFeed: false, wateredToday, fedToday };
-  if (player.garden_dead) return { ...base, state: 'dead', daysSinceCare: null };
-  const times = [player.garden_watered_at, player.garden_fed_at, player.garden_plant_at]
-    .filter(Boolean)
-    .map((s) => new Date(s).getTime());
-  if (!times.length) return { ...base, state: 'healthy', daysSinceCare: 0, canWater: !wateredToday, canFeed: !fedToday };
-  const days = Math.floor((Date.now() - Math.max(...times)) / 86400000);
-  if (days > 28) return { ...base, state: 'dead', daysSinceCare: days };
-  if (days > 7) return { ...base, state: 'wilted', daysSinceCare: days, canWater: !wateredToday, canFeed: !fedToday };
-  if (base.streak >= 4) return { ...base, state: 'flowered', daysSinceCare: days, canWater: !wateredToday, canFeed: !fedToday };
-  return { ...base, state: 'healthy', daysSinceCare: days, canWater: !wateredToday, canFeed: !fedToday };
+  // Barrinhas (Mestre, 2026-12-08): água cai 20% por dia, adubo 10% por
+  // dia, desde o último cuidado (ou desde que a planta entrou no
+  // orquidário). Alguma zerada = murcha; as duas zeradas = morta.
+  const daysSince = (iso) => {
+    if (!iso) return null;
+    return Math.max(0, (Date.now() - new Date(iso).getTime()) / 86400000);
+  };
+  const plantAt = player.garden_plant_at || null;
+  const waterDays = daysSince(player.garden_watered_at || plantAt);
+  const feedDays = daysSince(player.garden_fed_at || plantAt);
+  const waterLevel = waterDays == null ? 100 : Math.max(0, Math.round(100 - 20 * waterDays));
+  const fertilizerLevel = feedDays == null ? 100 : Math.max(0, Math.round(100 - 10 * feedDays));
+  const streak = gardenStreak(log);
+  const base = { streak, waterLevel, fertilizerLevel, wateredToday, fedToday };
+  if (player.garden_dead) {
+    return { ...base, state: 'dead', daysSinceCare: null, canWater: false, canFeed: false };
+  }
+  if (waterLevel === 0 && fertilizerLevel === 0) {
+    return { ...base, state: 'dead', daysSinceCare: null, canWater: false, canFeed: false };
+  }
+  const canWater = waterLevel < 100;
+  const canFeed = fertilizerLevel < 100;
+  if (waterLevel === 0 || fertilizerLevel === 0) {
+    return { ...base, state: 'wilted', daysSinceCare: null, canWater, canFeed };
+  }
+  if (streak >= 4) {
+    return { ...base, state: 'flowered', daysSinceCare: null, canWater, canFeed };
+  }
+  return { ...base, state: 'healthy', daysSinceCare: null, canWater, canFeed };
 }
 
 // Se a planta passou de 4 semanas sem cuidado, marca como morta no banco.
@@ -313,7 +331,8 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, { ok: true, mascotPlantId: plant.id });
   }
 
-  // Cuidar da planta do orquidário: regar ou adubar (1x por dia cada).
+  // Cuidar da planta do orquidário: regar ou adubar. Cada cuidado enche
+  // a barrinha correspondente (água ou adubo) até 100%.
   if (req.method === 'POST' && (pathname === '/api/garden/water' || pathname === '/api/garden/feed')) {
     const kind = pathname.endsWith('/water') ? 'w' : 'f';
     if (!player.mascot_plant_id) {
@@ -323,17 +342,17 @@ async function handleApi(req, res, pathname) {
     if (g.state === 'dead') {
       return sendJson(res, 400, { error: 'A planta morreu. Jogue de novo para ganhar outra orquídea.' });
     }
+    if ((kind === 'w' && g.waterLevel >= 100) || (kind === 'f' && g.fertilizerLevel >= 100)) {
+      return sendJson(res, 400, {
+        error: kind === 'w' ? 'A água já está cheia!' : 'O adubo já está cheio!',
+      });
+    }
     const today = new Date().toISOString().slice(0, 10);
     let log = [];
     try {
       log = JSON.parse(player.garden_log || '[]');
     } catch (e) {
       log = [];
-    }
-    if (log.some((e) => e.t === kind && e.d === today)) {
-      return sendJson(res, 400, {
-        error: kind === 'w' ? 'Você já regou hoje. Volte amanhã!' : 'Você já adubou hoje. Volte amanhã!',
-      });
     }
     log.push({ t: kind, d: today });
     const now = new Date().toISOString();
@@ -441,9 +460,10 @@ async function handleApi(req, res, pathname) {
         flowered,
       });
       const fresh = await store.getPlayerById(player.id);
-      // O cupom de 15% vale só na primeira vez que o jogador faz 100%:
-      // completed_challenge já marcado significa que ele já venceu antes
-      // e um gabarito repetido não dá outro cupom.
+      // Prêmio PAUSADO (Mestre, 2026-12-08): o cupom de 15% não é mais
+      // exibido no final — fica só a mensagem de parabéns. A lógica do
+      // `prize` (só no primeiro gabarito) continua guardada aqui para
+      // retomar depois, quando ele decidir o prêmio.
       const prize = perfect && !fresh.completed_challenge;
       const better =
         correctCount > fresh.best_correct ||

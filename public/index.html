@@ -16,7 +16,7 @@
       <div class="brand-tag">#maisorquideas</div>
     </div>
     <h1>Desafio Mais Orquídeas 🌸</h1>
-    <p>Aprenda a cultivar orquídeas, responda, ganhe as cartas das Cattleyas clássicas e faça sua planta florescer. No final, um cupom de 15% de desconto!</p>
+    <p>Aprenda a cultivar orquídeas, responda, ganhe as cartas das Cattleyas clássicas e faça sua planta florescer.</p>
     <div class="tabs">
       <button id="tab-login" class="on" type="button">Entrar</button>
       <button id="tab-register" type="button">Criar conta</button>
@@ -58,6 +58,10 @@
       <p id="garden-dead" class="garden-dead" style="display:none">Jogue novamente para ganhar outra orquídea</p>
       <div class="stage-name" id="home-stage" style="text-align:center"></div>
       <p id="garden-status" style="text-align:center;margin:6px 0"></p>
+      <div class="garden-bars" id="garden-bars">
+        <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div id="bar-water" style="width:100%"></div></div><span id="bar-water-pct">100%</span></div>
+        <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div id="bar-feed" style="width:100%"></div></div><span id="bar-feed-pct">100%</span></div>
+      </div>
       <div class="garden-care" id="garden-care">
         <button class="btn-secondary" id="btn-water" type="button">💧 Regar</button>
         <button class="btn-secondary" id="btn-feed" type="button">🌿 Adubar</button>
@@ -76,6 +80,21 @@
     <h2>Suas cartas</h2>
     <div class="plant-grid" id="collection-grid"></div>
     <footer>Mais Orquídeas — aprenda cultivando, colecionando cartas.</footer>
+  </section>
+
+  <!-- Como jogar -->
+  <section id="screen-howto" class="screen">
+    <h1>Como jogar 🌸</h1>
+    <div class="card" style="text-align:left">
+      <p>🌸 <b>Responda as perguntas</b> sobre cultivo de orquídeas. Cada acerto vale 10 pontos.</p>
+      <p>🃏 <b>A cada 3 acertos</b> você ganha uma carta de orquídea. São 5 cartas no total.</p>
+      <p>⚠️ <b>Cuidado com os ataques de praga!</b> Eles aparecem no meio do jogo — responda certo para proteger sua planta.</p>
+      <p>🌱 <b>Sua planta cresce</b> no orquidário: de semente até florir. Acerte tudo para ela florescer!</p>
+      <p>⏱ <b>O tempo conta!</b> O cronômetro marca quanto tempo você leva. No ranking, quem acerta mais fica na frente — e se empatar, quem foi mais rápido fica na frente.</p>
+      <p>💧🌿 <b>Cuide da sua planta</b> no orquidário: regue e adube para ela não murchar.</p>
+    </div>
+    <button class="btn-primary" id="btn-howto-play" type="button">Vamos jogar!</button>
+    <button class="btn-ghost" id="btn-howto-back" type="button">Voltar</button>
   </section>
 
   <!-- Jogo -->

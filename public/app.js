@@ -139,7 +139,7 @@ async function shareCard(plant) {
 }
 
 async function referFriends() {
-  const text = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas, colecione as cartas das Cattleyas clássicas e ganhe 15% de desconto: ${baseUrl}`;
+  const text = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${baseUrl}`;
   await shareText(text);
 }
 
@@ -238,23 +238,27 @@ function gardenPlantHTML(plant, stage, garden) {
 function gardenStatusText(g) {
   if (!g) return '';
   if (g.state === 'dead') return 'A planta morreu por falta de cuidado.';
-  if (g.state === 'wilted') return 'Sua orquídea está murchinha! Regue e adube para ela se recuperar.';
+  if (g.state === 'wilted') return 'Sua orquídea está murchinha! Alguma barrinha zerou — regue e adube.';
   if (g.state === 'flowered') return 'Sua orquídea floresceu no orquidário! 🌸';
-  if (g.streak > 0) return `Cuidando há ${g.streak} semana${g.streak > 1 ? 's' : ''} seguida${g.streak > 1 ? 's' : ''} — ${4 - g.streak} para florir!`;
-  if (g.daysSinceCare === 0) return 'Cuide da sua orquídea toda semana: regue e adube.';
-  return `Último cuidado há ${g.daysSinceCare} dia${g.daysSinceCare > 1 ? 's' : ''}.`;
+  if (g.streak > 0) return `Semanas de cuidado: ${g.streak} de 4 — faltam ${4 - g.streak} para florir!`;
+  return 'Cuide da sua orquídea: água cai 20% por dia, adubo 10% por dia.';
 }
 
 function renderGarden(g) {
   const dead = g && g.state === 'dead';
   $('garden-dead').style.display = dead ? 'block' : 'none';
   $('garden-status').textContent = gardenStatusText(g);
+  $('garden-bars').style.display = dead ? 'none' : 'block';
   $('garden-care').style.display = dead ? 'none' : 'flex';
   if (g) {
+    $('bar-water').style.width = `${g.waterLevel}%`;
+    $('bar-water-pct').textContent = `${g.waterLevel}%`;
+    $('bar-feed').style.width = `${g.fertilizerLevel}%`;
+    $('bar-feed-pct').textContent = `${g.fertilizerLevel}%`;
     $('btn-water').disabled = !g.canWater;
     $('btn-feed').disabled = !g.canFeed;
-    $('btn-water').textContent = g.wateredToday ? '💧 Regada hoje ✓' : '💧 Regar';
-    $('btn-feed').textContent = g.fedToday ? '🌿 Adubada hoje ✓' : '🌿 Adubar';
+    $('btn-water').textContent = g.waterLevel >= 100 ? '💧 Cheia ✓' : '💧 Regar';
+    $('btn-feed').textContent = g.fertilizerLevel >= 100 ? '🌿 Cheio ✓' : '🌿 Adubar';
   }
 }
 
@@ -302,7 +306,14 @@ function renderHome() {
   show('screen-home');
 }
 
-$('btn-play').onclick = startGame;
+$('btn-play').onclick = () => {
+  // Partida em andamento: continua direto. Partida nova: mostra as
+  // instruções primeiro.
+  if (me.activeRun) startGame();
+  else show('screen-howto');
+};
+$('btn-howto-play').onclick = startGame;
+$('btn-howto-back').onclick = () => renderHome();
 
 // ---------- mapa das fases (caminho sinuoso, estilo Candy Crush) ----------
 // Uma parada por ESPÉCIE/desafio, não uma por carta: o desafio das
@@ -486,18 +497,15 @@ function showResult(fin) {
   $('result-title').textContent = fin.perfect ? 'Você venceu! 🎉' : 'Fim da partida';
   $('result-score').textContent = `Você acertou ${fin.correctCount} de ${fin.totalSteps} e fez ${fin.points} pontos.`;
   $('result-time').textContent = `Tempo: ${fmtTime(fin.elapsedSeconds)}`;
-  if (fin.flowered && fin.prize) {
-    $('result-flower').textContent = '🌸 Sua orquídea floresceu no orquidário! Você ganhou o cupom de 15% de desconto.';
-  } else if (fin.flowered) {
-    $('result-flower').textContent = '🌸 Sua orquídea floresceu de novo no orquidário! O cupom de 15% vale só na primeira vez que você vence — você já ganhou o seu.';
+  if (fin.flowered) {
+    $('result-flower').textContent = '🌸 Parabéns! Sua orquídea floresceu no orquidário!';
   } else {
     $('result-flower').textContent = 'Sua orquídea ainda não floresceu. Jogue de novo para tentar o gabarito!';
   }
   $('btn-replay').style.display = 'block';
-  // A imagem de conquista traz o selo do cupom de 15%: só aparece quando
-  // o jogador ganhou o prêmio (primeiro gabarito). Gabarito repetido não
-  // ganha outro cupom, então não mostra a imagem de novo.
-  if (fin.perfect && fin.prize) {
+  // A imagem de conquista agora é só um parabéns para compartilhar, sem
+  // prêmio: aparece em todo gabarito, não só no primeiro.
+  if (fin.perfect) {
     $('result-achievement').style.display = 'block';
     drawAchievement(fin);
   } else {
@@ -567,22 +575,12 @@ async function drawAchievement(fin) {
     ctx.restore();
   } catch (e) { /* sem foto, segue */ }
 
-  ctx.fillStyle = '#f7eb43';
-  ctx.beginPath();
-  ctx.arc(W / 2, 1170, 78, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#0d2e45';
-  ctx.font = 'bold 44px Arial';
-  ctx.fillText('15%', W / 2, 1160);
-  ctx.font = 'bold 26px Arial';
-  ctx.fillText('DE DESCONTO', W / 2, 1198);
-
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 38px Arial';
-  ctx.fillText('Jogue também!', W / 2, 1290);
+  ctx.fillText('Jogue também!', W / 2, 1220);
   ctx.font = '28px Arial';
   ctx.fillStyle = '#b9d2e0';
-  ctx.fillText(baseUrl, W / 2, 1330);
+  ctx.fillText(baseUrl, W / 2, 1265);
 
   canvas._blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
 }

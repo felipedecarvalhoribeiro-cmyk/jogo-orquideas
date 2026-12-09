@@ -103,14 +103,32 @@ async function waitReady() {
     check('escolha da mascote (Chia Lin)', masc.status === 200 && masc.json.mascotPlantId === 'chia', JSON.stringify(masc.json));
 
     console.log('== Orquidário (cuidados) ==');
+    const { DatabaseSync } = require('node:sqlite');
+    const setGarden = (sql, params) => {
+      const d = new DatabaseSync(DB);
+      d.prepare(sql).run(...params);
+      d.close();
+    };
+    const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
     const me0 = await req('GET', '/api/me', null, tokenA);
-    check('orquidário começa saudável', me0.json && me0.json.garden && me0.json.garden.state === 'healthy' && me0.json.garden.canWater && me0.json.garden.canFeed, JSON.stringify(me0.json && me0.json.garden));
+    check('orquidário começa saudável, barrinhas cheias', me0.json && me0.json.garden && me0.json.garden.state === 'healthy' && me0.json.garden.waterLevel === 100 && me0.json.garden.fertilizerLevel === 100 && me0.json.garden.canWater === false && me0.json.garden.canFeed === false, JSON.stringify(me0.json && me0.json.garden));
+    setGarden('UPDATE players SET garden_watered_at = ? WHERE id = ?', [daysAgo(3), regA.json.player.id]);
+    const me1 = await req('GET', '/api/me', null, tokenA);
+    check('água cai 20% por dia (3 dias = 40%)', me1.json && me1.json.garden && me1.json.garden.waterLevel === 40 && me1.json.garden.canWater === true, JSON.stringify(me1.json && me1.json.garden));
     const water = await req('POST', '/api/garden/water', {}, tokenA);
-    check('regar funciona', water.status === 200 && water.json.garden && water.json.garden.wateredToday === true && water.json.garden.canWater === false, JSON.stringify(water.json));
+    check('regar enche a água até 100%', water.status === 200 && water.json.garden && water.json.garden.waterLevel === 100 && water.json.garden.canWater === false, JSON.stringify(water.json));
     const water2 = await req('POST', '/api/garden/water', {}, tokenA);
-    check('regar 2x no mesmo dia é recusado', water2.status === 400, JSON.stringify(water2.json));
+    check('regar com a barrinha cheia é recusado', water2.status === 400, JSON.stringify(water2.json));
+    setGarden('UPDATE players SET garden_fed_at = ? WHERE id = ?', [daysAgo(5), regA.json.player.id]);
+    const me2 = await req('GET', '/api/me', null, tokenA);
+    check('adubo cai 10% por dia (5 dias = 50%)', me2.json && me2.json.garden && me2.json.garden.fertilizerLevel === 50 && me2.json.garden.canFeed === true, JSON.stringify(me2.json && me2.json.garden));
     const feed = await req('POST', '/api/garden/feed', {}, tokenA);
-    check('adubar funciona', feed.status === 200 && feed.json.garden && feed.json.garden.fedToday === true && feed.json.garden.canFeed === false, JSON.stringify(feed.json));
+    check('adubar enche o adubo até 100%', feed.status === 200 && feed.json.garden && feed.json.garden.fertilizerLevel === 100 && feed.json.garden.canFeed === false, JSON.stringify(feed.json));
+    setGarden('UPDATE players SET garden_watered_at = ?, garden_fed_at = ? WHERE id = ?', [daysAgo(6), new Date().toISOString(), regA.json.player.id]);
+    const me3 = await req('GET', '/api/me', null, tokenA);
+    check('água zerada murcha a planta', me3.json && me3.json.garden && me3.json.garden.state === 'wilted' && me3.json.garden.waterLevel === 0 && me3.json.garden.fertilizerLevel === 100, JSON.stringify(me3.json && me3.json.garden));
+    const water3 = await req('POST', '/api/garden/water', {}, tokenA);
+    check('regar a planta murcha recupera ela', water3.status === 200 && water3.json.garden && water3.json.garden.state === 'healthy', JSON.stringify(water3.json));
     const plantsList = await req('GET', '/api/plants');
     const byId = {};
     (plantsList.json || []).forEach((p) => { byId[p.id] = p; });
@@ -208,13 +226,9 @@ async function waitReady() {
     check('ranking mostra a melhor partida (20/20 em 63s, 300 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 20 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 300, JSON.stringify(ranking3.json && ranking3.json.ranking));
 
     console.log('== Orquidário: planta morre sem cuidado, e volta jogando ==');
-    const { DatabaseSync } = require('node:sqlite');
-    const testDb = new DatabaseSync(DB);
-    const fortyDaysAgo = new Date(Date.now() - 40 * 86400000).toISOString();
-    testDb.prepare("UPDATE players SET garden_plant_at = ?, garden_watered_at = NULL, garden_fed_at = NULL, garden_log = '[]', garden_dead = 0 WHERE id = ?").run(fortyDaysAgo, regA.json.player.id);
-    testDb.close();
+    setGarden("UPDATE players SET garden_plant_at = ?, garden_watered_at = NULL, garden_fed_at = NULL, garden_log = '[]', garden_dead = 0 WHERE id = ?", [daysAgo(40), regA.json.player.id]);
     const meDead = await req('GET', '/api/me', null, tokenA);
-    check('sem cuidado por 40 dias a planta morre', meDead.json && meDead.json.garden && meDead.json.garden.state === 'dead', JSON.stringify(meDead.json && meDead.json.garden));
+    check('sem cuidado por 40 dias a planta morre', meDead.json && meDead.json.garden && meDead.json.garden.state === 'dead' && meDead.json.garden.waterLevel === 0 && meDead.json.garden.fertilizerLevel === 0, JSON.stringify(meDead.json && meDead.json.garden));
     const waterDead = await req('POST', '/api/garden/water', {}, tokenA);
     check('planta morta não aceita rega', waterDead.status === 400, JSON.stringify(waterDead.json));
     // Terminar uma partida ganha um vaso novo.
@@ -241,8 +255,12 @@ async function waitReady() {
     check('resposta errada: 0 pontos e explicação', wrong.json.correct === false && wrong.json.points === 0 && wrong.json.explanation === DATA.QUESTIONS[0].explanation, JSON.stringify(wrong.json));
 
     console.log('== Indicar amigos ==');
-    const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas, colecione as cartas das Cattleyas clássicas e ganhe 15% de desconto: ${cfg.json.baseUrl}`;
+    const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${cfg.json.baseUrl}`;
     check('texto de indicar amigos contém o link público', referText.includes(BASE_URL));
+    check('tela inicial não promete cupom', !home.text.includes('15%') && !home.text.includes('cupom'));
+    check('tela de instruções existe (como jogar + tempo no ranking)', home.text.includes('Como jogar') && home.text.includes('O tempo conta') && home.text.includes('quem foi mais rápido fica na frente'));
+    const appJs = await req('GET', '/app.js');
+    check('app.js não promete cupom no final', appJs.status === 200 && !appJs.text.includes('cupom de 15%') && !appJs.text.includes('15% de desconto'));
 
     console.log(`\nResultado: ${passed} passaram, ${failed} falharam.`);
     process.exitCode = failed ? 1 : 0;
