@@ -196,6 +196,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 .unlock-tip { background: #3a2b00; border: 1px solid var(--yellow); border-radius: var(--radius); padding: 12px; font-weight: bold; }
 .result-big { font-size: 30px; font-weight: 800; text-align: center; color: var(--yellow); margin: 10px 0; }
 .result-line { font-size: 19px; text-align: center; margin: 6px 0; }
+.wrong-item { text-align: left; }
+.wrong-item p { margin: 6px 0; }
+.wrong-q { font-weight: 700; font-size: 18px; }
+.wrong-exp { color: var(--muted); }
 #achievement-img { width: 100%; border-radius: var(--radius); border: 3px solid var(--yellow); }
 
 .rank-row {

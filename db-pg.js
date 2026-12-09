@@ -51,7 +51,8 @@ function ensureInit() {
           garden_plant_at TEXT,
           garden_dead INTEGER NOT NULL DEFAULT 0,
           garden_log TEXT NOT NULL DEFAULT '[]',
-          garden_flowered INTEGER NOT NULL DEFAULT 0
+          garden_flowered INTEGER NOT NULL DEFAULT 0,
+          email TEXT
         );
         -- Migração: bancos criados antes do orquidário ganham as colunas.
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_watered_at TEXT;
@@ -60,6 +61,17 @@ function ensureInit() {
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_dead INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_log TEXT NOT NULL DEFAULT '[]';
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_flowered INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS email TEXT;
+        -- Códigos de recuperação de senha (6 dígitos, 15 min, uso único).
+        CREATE TABLE IF NOT EXISTS password_resets (
+          id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          phone TEXT NOT NULL,
+          code TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          used INTEGER NOT NULL DEFAULT 0,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS sessions (
           token TEXT PRIMARY KEY,
           player_id INTEGER NOT NULL,
@@ -121,12 +133,12 @@ function verifyPassword(password, stored) {
 }
 
 // ---- jogadores ----
-async function createPlayer(name, phone, password) {
+async function createPlayer(name, phone, password, email) {
   await ensureInit();
   const now = new Date().toISOString();
   const { rows } = await pool.query(
-    'INSERT INTO players (name, phone, password_hash, created_at) VALUES ($1, $2, $3, $4) RETURNING *',
-    [name.trim(), phone, hashPassword(password), now]
+    'INSERT INTO players (name, phone, password_hash, created_at, email) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+    [name.trim(), phone, hashPassword(password), now, email || null]
   );
   return rows[0];
 }
@@ -233,6 +245,74 @@ async function countRuns(playerId) {
   return Number(rows[0].n);
 }
 
+async function getLastFinishedRun(playerId) {
+  await ensureInit();
+  const { rows } = await pool.query(
+    "SELECT * FROM runs WHERE player_id = $1 AND status = 'finished' ORDER BY id DESC LIMIT 1",
+    [playerId]
+  );
+  return rows[0] || null;
+}
+
+// ---- recuperação de senha (códigos por e-mail) ----
+// Código de 6 dígitos, 15 min, uso único. Limite de geração: 3 por hora
+// por telefone. Tentativas erradas contam; com 5 erros o código é apagado.
+async function createPasswordReset(phone, code, expiresAt) {
+  await ensureInit();
+  const now = new Date().toISOString();
+  const { rows } = await pool.query(
+    'INSERT INTO password_resets (phone, code, expires_at, created_at) VALUES ($1, $2, $3, $4) RETURNING *',
+    [phone, code, expiresAt, now]
+  );
+  return rows[0];
+}
+
+async function getPasswordReset(phone, code) {
+  await ensureInit();
+  const { rows } = await pool.query(
+    'SELECT * FROM password_resets WHERE phone = $1 AND code = $2 AND used = 0 AND expires_at > $3 ORDER BY id DESC LIMIT 1',
+    [phone, code, new Date().toISOString()]
+  );
+  return rows[0] || null;
+}
+
+async function getLatestPasswordReset(phone) {
+  await ensureInit();
+  const { rows } = await pool.query(
+    'SELECT * FROM password_resets WHERE phone = $1 AND used = 0 AND expires_at > $2 ORDER BY id DESC LIMIT 1',
+    [phone, new Date().toISOString()]
+  );
+  return rows[0] || null;
+}
+
+async function countRecentPasswordResets(phone, sinceIso) {
+  await ensureInit();
+  const { rows } = await pool.query(
+    'SELECT COUNT(*) AS n FROM password_resets WHERE phone = $1 AND created_at > $2',
+    [phone, sinceIso]
+  );
+  return Number(rows[0].n);
+}
+
+async function markPasswordResetUsed(id) {
+  await ensureInit();
+  await pool.query('UPDATE password_resets SET used = 1 WHERE id = $1', [id]);
+}
+
+async function deletePasswordReset(id) {
+  await ensureInit();
+  await pool.query('DELETE FROM password_resets WHERE id = $1', [id]);
+}
+
+async function incrementPasswordResetAttempts(id) {
+  await ensureInit();
+  const { rows } = await pool.query(
+    'UPDATE password_resets SET attempts = attempts + 1 WHERE id = $1 RETURNING attempts',
+    [id]
+  );
+  return rows[0] ? Number(rows[0].attempts) : 0;
+}
+
 // ---- ranking ----
 // Ranking contínuo: cada jogador entra com a sua melhor partida
 // terminada (mais pontos; empatando, o menor tempo).
@@ -278,5 +358,13 @@ module.exports = {
   recordAnswer,
   updateRun,
   countRuns,
+  getLastFinishedRun,
+  createPasswordReset,
+  getPasswordReset,
+  getLatestPasswordReset,
+  countRecentPasswordResets,
+  markPasswordResetUsed,
+  deletePasswordReset,
+  incrementPasswordResetAttempts,
   getRanking,
 };

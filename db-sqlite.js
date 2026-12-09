@@ -36,7 +36,17 @@ db.exec(`
     garden_plant_at TEXT,
     garden_dead INTEGER NOT NULL DEFAULT 0,
     garden_log TEXT NOT NULL DEFAULT '[]',
-    garden_flowered INTEGER NOT NULL DEFAULT 0
+    garden_flowered INTEGER NOT NULL DEFAULT 0,
+    email TEXT
+  );
+  CREATE TABLE IF NOT EXISTS password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT NOT NULL,
+    code TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
@@ -77,6 +87,7 @@ db.exec(`
     ['garden_dead', 'INTEGER NOT NULL DEFAULT 0'],
     ['garden_log', "TEXT NOT NULL DEFAULT '[]'"],
     ['garden_flowered', 'INTEGER NOT NULL DEFAULT 0'],
+    ['email', 'TEXT'],
   ];
   for (const [name, type] of gardenCols) {
     if (!cols.includes(name)) db.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);
@@ -109,12 +120,12 @@ function verifyPassword(password, stored) {
 }
 
 // ---- jogadores ----
-function createPlayer(name, phone, password) {
+function createPlayer(name, phone, password, email) {
   const now = new Date().toISOString();
   const stmt = db.prepare(
-    'INSERT INTO players (name, phone, password_hash, created_at) VALUES (?, ?, ?, ?)'
+    'INSERT INTO players (name, phone, password_hash, created_at, email) VALUES (?, ?, ?, ?, ?)'
   );
-  const info = stmt.run(name.trim(), phone, hashPassword(password), now);
+  const info = stmt.run(name.trim(), phone, hashPassword(password), now, email || null);
   return getPlayerById(info.lastInsertRowid);
 }
 
@@ -193,6 +204,59 @@ function countRuns(playerId) {
   return db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player_id = ?').get(playerId).n;
 }
 
+function getLastFinishedRun(playerId) {
+  return (
+    db.prepare("SELECT * FROM runs WHERE player_id = ? AND status = 'finished' ORDER BY id DESC LIMIT 1").get(playerId) || null
+  );
+}
+
+// ---- recuperação de senha (códigos por e-mail) ----
+// Código de 6 dígitos, 15 min, uso único. Limite de geração: 3 por hora
+// por telefone. Tentativas erradas contam; com 5 erros o código é apagado.
+function createPasswordReset(phone, code, expiresAt) {
+  const now = new Date().toISOString();
+  const info = db.prepare(
+    'INSERT INTO password_resets (phone, code, expires_at, created_at) VALUES (?, ?, ?, ?)'
+  ).run(phone, code, expiresAt, now);
+  return db.prepare('SELECT * FROM password_resets WHERE id = ?').get(info.lastInsertRowid);
+}
+
+function getPasswordReset(phone, code) {
+  return (
+    db.prepare(
+      'SELECT * FROM password_resets WHERE phone = ? AND code = ? AND used = 0 AND expires_at > ? ORDER BY id DESC LIMIT 1'
+    ).get(phone, code, new Date().toISOString()) || null
+  );
+}
+
+function getLatestPasswordReset(phone) {
+  return (
+    db.prepare(
+      'SELECT * FROM password_resets WHERE phone = ? AND used = 0 AND expires_at > ? ORDER BY id DESC LIMIT 1'
+    ).get(phone, new Date().toISOString()) || null
+  );
+}
+
+function countRecentPasswordResets(phone, sinceIso) {
+  return db.prepare(
+    'SELECT COUNT(*) AS n FROM password_resets WHERE phone = ? AND created_at > ?'
+  ).get(phone, sinceIso).n;
+}
+
+function markPasswordResetUsed(id) {
+  db.prepare('UPDATE password_resets SET used = 1 WHERE id = ?').run(id);
+}
+
+function deletePasswordReset(id) {
+  db.prepare('DELETE FROM password_resets WHERE id = ?').run(id);
+}
+
+function incrementPasswordResetAttempts(id) {
+  db.prepare('UPDATE password_resets SET attempts = attempts + 1 WHERE id = ?').run(id);
+  const row = db.prepare('SELECT attempts FROM password_resets WHERE id = ?').get(id);
+  return row ? Number(row.attempts) : 0;
+}
+
 // ---- ranking ----
 // Ranking contínuo: não há temporadas nem prazo — o ranking nunca zera
 // e o reinício do servidor não apaga nada (o banco é externo em produção).
@@ -234,5 +298,13 @@ module.exports = {
   recordAnswer,
   updateRun,
   countRuns,
+  getLastFinishedRun,
+  createPasswordReset,
+  getPasswordReset,
+  getLatestPasswordReset,
+  countRecentPasswordResets,
+  markPasswordResetUsed,
+  deletePasswordReset,
+  incrementPasswordResetAttempts,
   getRanking,
 };

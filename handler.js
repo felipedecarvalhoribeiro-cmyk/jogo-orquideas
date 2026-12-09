@@ -9,6 +9,12 @@
 //   GAME_DB         — caminho do arquivo SQLite (padrão ./data/game.db)
 //   DATABASE_URL    — quando definido, usa Postgres gerenciado
 //                     (Neon/Supabase) em vez do SQLite local.
+//   RESEND_API_KEY  — chave do Resend, para enviar o código de recuperação
+//                     de senha por e-mail (sem ela, o "esqueci a senha"
+//                     devolve erro claro em vez de quebrar).
+//   RESEND_FROM     — remetente do e-mail, ex.:
+//                     "Desafio Mais Orquídeas <oi@maisorquideas.com.br>".
+//   RESEND_API_BASE_URL — base da API do Resend (só para testes).
 'use strict';
 
 const http = require('http');
@@ -26,6 +32,7 @@ const {
   presentedOptions,
 } = require('./data');
 const store = require('./db');
+const mailer = require('./mailer');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const BASE_URL =
@@ -71,6 +78,7 @@ function publicPlayer(p) {
     id: p.id,
     name: p.name,
     phone: p.phone,
+    email: p.email || null,
     mascotPlantId: p.mascot_plant_id || null,
     unlockedCards: JSON.parse(p.unlocked_cards || '[]'),
     completedChallenge: !!p.completed_challenge,
@@ -78,6 +86,10 @@ function publicPlayer(p) {
     bestTime: p.best_time ?? null,
     bestPoints: p.best_points || 0,
   };
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
 }
 
 function plantById(id) {
@@ -216,6 +228,61 @@ function publicStep(i, runId) {
   return { index: i, kind: 'pest', question: item.question, options: presented.options };
 }
 
+// ---------- revisão das erradas ----------
+// As respostas ficam guardadas no banco (answers), então a revisão é
+// montada no servidor mapeando step_index para os dados de data.js —
+// funciona mesmo depois de atualizar a página. A alternativa marcada
+// pelo jogador é a da ordem embaralhada daquela partida (runId), por
+// isso o texto da resposta dele e o da certa vêm de presentedOptions.
+// Nos ataques, a pergunta é só a descrição do sintoma; a explicação
+// (depois de responder) revela qual praga era.
+async function wrongAnswersForRun(run) {
+  const answers = await store.getRunAnswers(run.id);
+  const wrong = [];
+  for (const a of answers) {
+    if (a.correct) continue;
+    const s = STEPS[a.step_index];
+    const item = stepByIndex(a.step_index);
+    const presented = presentedOptions(item, run.id, a.step_index);
+    wrong.push({
+      stepIndex: a.step_index,
+      kind: s.kind,
+      question: item.question,
+      yourAnswer: presented.options[a.option_index],
+      correctAnswer: presented.options[presented.correctIndex],
+      explanation: item.explanation,
+    });
+  }
+  return wrong;
+}
+
+// Resumo da última partida terminada (para rever o resultado depois de
+// atualizar a página). O prêmio não vem aqui: ele só é calculado na hora
+// de terminar a partida (a tela de resultado não mostra o prêmio).
+async function lastFinishedSummary(playerId) {
+  const run = await store.getLastFinishedRun(playerId);
+  if (!run) return null;
+  return {
+    correctCount: run.correct_count,
+    totalSteps: STEPS.length,
+    points: run.points,
+    elapsedSeconds: run.elapsed_seconds,
+    perfect: !!run.perfect,
+    flowered: !!run.flowered,
+    wrongAnswers: await wrongAnswersForRun(run),
+  };
+}
+
+// Posição do jogador no ranking (pontos, depois tempo). Null quando ele
+// ainda não terminou nenhuma partida.
+async function myRankingInfo(playerId) {
+  const rows = await store.getRanking(100);
+  const idx = rows.findIndex((r) => r.player_id === playerId);
+  if (idx < 0) return null;
+  const r = rows[idx];
+  return { rank: idx + 1, points: r.points, time: r.time, correct: r.correct };
+}
+
 // ---------- rotas da API ----------
 
 async function handleApi(req, res, pathname) {
@@ -244,19 +311,21 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, { baseUrl: BASE_URL });
   }
 
-  // Cadastro.
+  // Cadastro. E-mail é opcional — só serve para recuperar a senha.
   if (req.method === 'POST' && pathname === '/api/auth/register') {
     const body = await readBody(req);
     const name = String(body.name || '').trim();
     const phone = await store.normalizePhone(body.phone);
     const password = String(body.password || '');
+    const email = String(body.email || '').trim();
     if (name.length < 2) return sendJson(res, 400, { error: 'Escreva seu nome completo.' });
     if (!phone) return sendJson(res, 400, { error: 'Celular inválido. Use DDD + número (ex.: 11 98765-4321).' });
     if (password.length < 4) return sendJson(res, 400, { error: 'A senha precisa ter pelo menos 4 letras ou números.' });
+    if (email && !isValidEmail(email)) return sendJson(res, 400, { error: 'Esse e-mail não parece válido. Confira e tente de novo.' });
     if (await store.getPlayerByPhone(phone)) {
       return sendJson(res, 409, { error: 'Esse número já tem cadastro. Faça login.' });
     }
-    const player = await store.createPlayer(name, phone, password);
+    const player = await store.createPlayer(name, phone, password, email || null);
     const token = await store.createSession(player.id);
     return sendJson(res, 201, { token, player: publicPlayer(player) });
   }
@@ -271,6 +340,69 @@ async function handleApi(req, res, pathname) {
     }
     const token = await store.createSession(player.id);
     return sendJson(res, 200, { token, player: publicPlayer(player) });
+  }
+
+  // Esqueci a senha: pede um código de 6 dígitos por e-mail (vale 15 min,
+  // uso único). A resposta é sempre a mesma, tenha o número cadastro e
+  // e-mail ou não — para ninguém descobrir quem tem conta. Limite: no
+  // máximo 3 códigos por hora por telefone.
+  if (req.method === 'POST' && pathname === '/api/forgot-password') {
+    const body = await readBody(req);
+    const phone = await store.normalizePhone(body.phone);
+    const generic = {
+      ok: true,
+      message: 'Se esse número tiver um e-mail cadastrado, o código chegou lá. Ele vale por 15 minutos.',
+    };
+    if (!phone) return sendJson(res, 200, generic);
+    const target = await store.getPlayerByPhone(phone);
+    if (!target || !target.email) return sendJson(res, 200, generic);
+    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const recent = await store.countRecentPasswordResets(phone, since);
+    if (recent >= 3) {
+      return sendJson(res, 429, { error: 'Você já pediu vários códigos. Espere um pouco e tente de novo.' });
+    }
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    const row = await store.createPasswordReset(phone, code, expiresAt);
+    try {
+      await mailer.sendResetCode(target.email, code);
+    } catch (e) {
+      // O envio falhou (ex.: Resend sem chave): apaga o código e devolve
+      // erro claro, sem quebrar o app.
+      await store.deletePasswordReset(row.id);
+      return sendJson(res, 503, { error: e.message || 'Não consegui enviar o e-mail com o código. Tente de novo em instantes.' });
+    }
+    return sendJson(res, 200, generic);
+  }
+
+  // Trocar a senha com o código que chegou por e-mail.
+  if (req.method === 'POST' && pathname === '/api/reset-password') {
+    const body = await readBody(req);
+    const phone = await store.normalizePhone(body.phone);
+    const code = String(body.code || '').trim();
+    const next = String(body.newPassword || '');
+    const confirm = String(body.confirmPassword || '');
+    if (!phone || !/^\d{6}$/.test(code)) {
+      return sendJson(res, 400, { error: 'Código inválido. Confira o código que chegou no seu e-mail.' });
+    }
+    const row = await store.getPasswordReset(phone, code);
+    if (!row) {
+      // Código errado: conta a tentativa no código válido mais recente;
+      // com 5 erros, o código é apagado.
+      const latest = await store.getLatestPasswordReset(phone);
+      if (latest) {
+        const attempts = await store.incrementPasswordResetAttempts(latest.id);
+        if (attempts >= 5) await store.deletePasswordReset(latest.id);
+      }
+      return sendJson(res, 400, { error: 'Código inválido ou expirado. Peça um código novo.' });
+    }
+    if (next.length < 4) return sendJson(res, 400, { error: 'A senha nova precisa ter pelo menos 4 letras ou números.' });
+    if (next !== confirm) return sendJson(res, 400, { error: 'A confirmação da senha nova não é igual à senha nova.' });
+    const target = await store.getPlayerByPhone(phone);
+    if (!target) return sendJson(res, 400, { error: 'Código inválido ou expirado. Peça um código novo.' });
+    await store.markPasswordResetUsed(row.id);
+    await store.updatePlayer(target.id, { password_hash: store.hashPassword(next) });
+    return sendJson(res, 200, { ok: true });
   }
 
   // Ranking — público, é o placar de todos os jogadores. Contínuo:
@@ -312,6 +444,11 @@ async function handleApi(req, res, pathname) {
       stage,
       stageName: STAGE_NAMES[stage - 1],
       garden,
+      // Posição no ranking (null quando ainda não terminou nenhuma partida)
+      // e o resultado da última partida terminada (com as erradas), para
+      // rever o que errou mesmo depois de atualizar a página.
+      ranking: await myRankingInfo(player.id),
+      lastResult: await lastFinishedSummary(player.id),
       activeRun: activeRun
         ? {
             id: activeRun.id,
@@ -322,6 +459,44 @@ async function handleApi(req, res, pathname) {
           }
         : null,
     });
+  }
+
+  // Trocar a senha (logado): pede a senha atual e a nova duas vezes.
+  if (req.method === 'POST' && pathname === '/api/change-password') {
+    const body = await readBody(req);
+    const current = String(body.currentPassword || '');
+    const next = String(body.newPassword || '');
+    const confirm = String(body.confirmPassword || '');
+    if (!await store.verifyPassword(current, player.password_hash)) {
+      return sendJson(res, 401, { error: 'A senha atual não confere. Tente de novo.' });
+    }
+    if (next.length < 4) return sendJson(res, 400, { error: 'A senha nova precisa ter pelo menos 4 letras ou números.' });
+    if (next !== confirm) return sendJson(res, 400, { error: 'A confirmação da senha nova não é igual à senha nova.' });
+    await store.updatePlayer(player.id, { password_hash: store.hashPassword(next) });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // Definir ou trocar o e-mail (logado): é ele que recebe o código de
+  // recuperação de senha. E-mail vazio apaga o e-mail cadastrado.
+  if (req.method === 'POST' && pathname === '/api/email') {
+    const body = await readBody(req);
+    const email = String(body.email || '').trim();
+    if (email && !isValidEmail(email)) {
+      return sendJson(res, 400, { error: 'Esse e-mail não parece válido. Confira e tente de novo.' });
+    }
+    await store.updatePlayer(player.id, { email: email || null });
+    return sendJson(res, 200, { ok: true, email: email || null });
+  }
+
+  // Desistir da rodada: marca a partida ativa como abandonada (ela não
+  // entra no ranking, não muda best marks, cartas nem o orquidário — só
+  // terminar uma rodada reseta o orquidário morto). Depois, é só começar
+  // uma partida nova.
+  if (req.method === 'POST' && pathname === '/api/run/abandon') {
+    const run = await store.getActiveRun(player.id);
+    if (!run) return sendJson(res, 400, { error: 'Nenhuma partida em andamento.' });
+    await store.updateRun(run.id, { status: 'abandoned' });
+    return sendJson(res, 200, { ok: true });
   }
 
   // Escolher a mascote (só antes da primeira partida).
@@ -517,6 +692,7 @@ async function handleApi(req, res, pathname) {
         totalSteps: STEPS.length,
         points,
         elapsedSeconds: elapsed,
+        wrongAnswers: await wrongAnswersForRun(run),
       };
     } else {
       await store.updateRun(run.id, {

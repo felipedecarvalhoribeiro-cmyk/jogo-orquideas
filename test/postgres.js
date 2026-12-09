@@ -157,7 +157,7 @@ async function waitReady() {
     // Limpa as tabelas do banco de teste.
     try {
       const pool = new Pool({ connectionString: url, ssl: /sslmode=require/i.test(url) ? { rejectUnauthorized: false } : false });
-      await pool.query('DROP TABLE IF EXISTS answers, runs, sessions, players CASCADE');
+      await pool.query('DROP TABLE IF EXISTS answers, runs, sessions, players, password_resets CASCADE');
       await pool.end();
       console.log('Tabelas de teste apagadas.');
     } catch (e) {

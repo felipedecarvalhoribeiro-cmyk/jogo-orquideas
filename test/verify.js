@@ -7,6 +7,7 @@
 
 const { spawn } = require('child_process');
 const fs = require('fs');
+const http = require('http');
 const os = require('os');
 const path = require('path');
 
@@ -17,6 +18,23 @@ const BASE_URL = `http://localhost:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'desafio-teste-'));
 const DB = path.join(TMP, 'verify-game.db');
 
+// Mock do Resend: registra os e-mails enviados e responde 200, sem sair
+// para a internet. O servidor do jogo aponta para ele por
+// RESEND_API_BASE_URL. Nos testes, o código de recuperação é lido do
+// e-mail registrado aqui.
+let sentEmails = [];
+const mockResend = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (c) => { body += c; });
+  req.on('end', () => {
+    let json = null;
+    try { json = JSON.parse(body); } catch (e) { /* corpo não-JSON */ }
+    sentEmails.push({ path: req.url, auth: req.headers.authorization, body: json, raw: body });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ id: 'mock-email-id' }));
+  });
+});
+
 let passed = 0;
 let failed = 0;
 function check(name, ok, extra = '') {
@@ -24,10 +42,10 @@ function check(name, ok, extra = '') {
   else { failed++; console.log(`  ✗ ${name} ${extra}`); }
 }
 
-async function req(method, p, body, token) {
+async function reqBase(base, method, p, body, token) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(BASE_URL + p, {
+  const res = await fetch(base + p, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
@@ -38,10 +56,14 @@ async function req(method, p, body, token) {
   return { status: res.status, json, text };
 }
 
-async function waitReady() {
+async function req(method, p, body, token) {
+  return reqBase(BASE_URL, method, p, body, token);
+}
+
+async function waitReadyBase(base) {
   for (let i = 0; i < 50; i++) {
     try {
-      const r = await fetch(BASE_URL + '/api/config');
+      const r = await fetch(base + '/api/config');
       if (r.ok) return true;
     } catch (e) { /* ainda subindo */ }
     await new Promise((r) => setTimeout(r, 200));
@@ -49,10 +71,24 @@ async function waitReady() {
   return false;
 }
 
+async function waitReady() {
+  return waitReadyBase(BASE_URL);
+}
+
 (async () => {
+  await new Promise((r) => mockResend.listen(0, r));
+  const mockPort = mockResend.address().port;
   const server = spawn('node', ['server.js'], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), PUBLIC_BASE_URL: BASE_URL, GAME_DB: DB },
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      PUBLIC_BASE_URL: BASE_URL,
+      GAME_DB: DB,
+      RESEND_API_KEY: 'test-key',
+      RESEND_FROM: 'Desafio Mais Orquídeas <teste@maisorquideas.com.br>',
+      RESEND_API_BASE_URL: `http://localhost:${mockPort}`,
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverLog = '';
@@ -267,6 +303,168 @@ async function waitReady() {
     const wrong = await req('POST', '/api/run/answer', { optionIndex: wrongIdx, elapsedSeconds: 12 }, tokenB);
     check('resposta errada: 0 pontos e explicação', wrong.json.correct === false && wrong.json.points === 0 && wrong.json.explanation === DATA.QUESTIONS[0].explanation, JSON.stringify(wrong.json));
 
+    console.log('== Revisão das erradas no resultado ==');
+    // A jogadora B já errou a pergunta 1. Erra também o ataque p1 (passo 3)
+    // e a pergunta 10 (passo 12); acerta o resto.
+    const runIdB = startB.json.runId;
+    const wrongStepsB = [3, 12];
+    const correctIdxB = (step, i) => {
+      const item = step.kind === 'quiz'
+        ? DATA.QUESTIONS.find((q) => q.id === step.ref)
+        : DATA.PESTS.find((p) => p.id === step.ref);
+      return DATA.presentedOptions(item, runIdB, i).correctIndex;
+    };
+    let lastB = null;
+    for (let i = 1; i < DATA.STEPS.length; i++) {
+      const step = DATA.STEPS[i];
+      const ci = correctIdxB(step, i);
+      const oi = wrongStepsB.includes(i) ? (ci + 1) % 4 : ci;
+      lastB = await req('POST', '/api/run/answer', { optionIndex: oi, elapsedSeconds: 10 + i }, tokenB);
+      if (lastB.status !== 200) { check(`partida B resposta ${i + 1}`, false, JSON.stringify(lastB.json)); break; }
+    }
+    // 17 acertos: 170 + 5 cartas x 20 + 50 de completar = 320 pts.
+    check('partida B terminada (17/20, 320 pts)', lastB.json.finished && lastB.json.finished.correctCount === 17 && lastB.json.finished.points === 320, JSON.stringify(lastB.json.finished));
+    const wrongB = lastB.json.finished && lastB.json.finished.wrongAnswers;
+    check('resultado traz as 3 erradas', Array.isArray(wrongB) && wrongB.length === 3, JSON.stringify(wrongB));
+    const q1 = DATA.QUESTIONS[0];
+    const p1 = DATA.PESTS[0];
+    const q10 = DATA.QUESTIONS[9];
+    const presentedQ1 = DATA.presentedOptions(q1, runIdB, 0);
+    check('errada 1: pergunta, resposta dada, certa e explicação', wrongB && wrongB[0].kind === 'quiz' && wrongB[0].question === q1.question && wrongB[0].yourAnswer === presentedQ1.options[(presentedQ1.correctIndex + 1) % 4] && wrongB[0].correctAnswer === presentedQ1.options[presentedQ1.correctIndex] && wrongB[0].explanation === q1.explanation, JSON.stringify(wrongB && wrongB[0]));
+    check('errada 2: ataque mostra só o sintoma, explicação revela a praga', wrongB && wrongB[1].kind === 'pest' && wrongB[1].question === p1.question && wrongB[1].explanation === p1.explanation, JSON.stringify(wrongB && wrongB[1]));
+    check('errada 3: pergunta 10', wrongB && wrongB[2].question === q10.question, JSON.stringify(wrongB && wrongB[2]));
+    const meB = await req('GET', '/api/me', null, tokenB);
+    check('depois de atualizar, /api/me traz o último resultado com as erradas', meB.json && meB.json.lastResult && meB.json.lastResult.correctCount === 17 && meB.json.lastResult.points === 320 && Array.isArray(meB.json.lastResult.wrongAnswers) && meB.json.lastResult.wrongAnswers.length === 3, JSON.stringify(meB.json && meB.json.lastResult));
+
+    console.log('== Posição no ranking na tela inicial ==');
+    const meA = await req('GET', '/api/me', null, tokenA);
+    // A melhor partida da A é a terceira (gabarito em 39s, na seção do
+    // orquidário); o ranking é por pontos e, empatando, pelo menor tempo.
+    check('jogadora A: 1º lugar, 450 pts em 0:39', meA.json && meA.json.ranking && meA.json.ranking.rank === 1 && meA.json.ranking.points === 450 && meA.json.ranking.time === 39, JSON.stringify(meA.json && meA.json.ranking));
+    check('jogadora B: 2º lugar, 320 pts em 0:29', meB.json && meB.json.ranking && meB.json.ranking.rank === 2 && meB.json.ranking.points === 320 && meB.json.ranking.time === 29, JSON.stringify(meB.json && meB.json.ranking));
+    const regE = await req('POST', '/api/auth/register', { name: 'Sem Partida', phone: '(31) 98765-4321', password: 'teste123' });
+    check('cadastro da jogadora E (sem partida)', regE.status === 201, JSON.stringify(regE.json));
+    const meE = await req('GET', '/api/me', null, regE.json.token);
+    check('sem partida terminada: sem ranking e sem último resultado', meE.json && meE.json.ranking === null && meE.json.lastResult === null, JSON.stringify({ ranking: meE.json && meE.json.ranking, lastResult: meE.json && meE.json.lastResult }));
+    check('tela inicial tem a posição no ranking, desistir, rever erradas e minha conta', home.text.includes('id="home-rank"') && home.text.includes('id="btn-abandon"') && home.text.includes('id="btn-last-result"') && home.text.includes('id="btn-account"') && home.text.includes('id="forgot-box"') && home.text.includes('O que você errou'));
+    const appJs2 = await req('GET', '/app.js');
+    check('app.js mostra a posição no ranking e a revisão das erradas', appJs2.status === 200 && appJs2.text.includes('Você está em') && appJs2.text.includes('lugar no ranking') && appJs2.text.includes('Você ainda não está no ranking') && appJs2.text.includes('result-wrong'));
+
+    console.log('== Desistir da rodada ==');
+    const regC = await req('POST', '/api/auth/register', {
+      name: 'Catarina Teste', phone: '(41) 98765-4321', password: 'teste123', email: 'catarina@exemplo.com',
+    });
+    check('cadastro com e-mail (201) e e-mail no perfil', regC.status === 201 && regC.json.player.email === 'catarina@exemplo.com', JSON.stringify(regC.json && regC.json.player));
+    const tokenC = regC.json.token;
+    const badEmailReg = await req('POST', '/api/auth/register', {
+      name: 'Email Ruim', phone: '(51) 98765-4321', password: 'teste123', email: 'nao-e-email',
+    });
+    check('cadastro com e-mail inválido é recusado (400)', badEmailReg.status === 400, JSON.stringify(badEmailReg.json));
+    await req('POST', '/api/mascot', { plantId: 'helen' }, tokenC);
+    const startC = await req('POST', '/api/run/start', {}, tokenC);
+    check('partida C iniciada', startC.status === 200 && startC.json.stepIndex === 0, JSON.stringify(startC.json));
+    for (let i = 0; i < 2; i++) {
+      const step = DATA.STEPS[i];
+      const item = DATA.QUESTIONS.find((q) => q.id === step.ref);
+      const ci = DATA.presentedOptions(item, startC.json.runId, i).correctIndex;
+      const a = await req('POST', '/api/run/answer', { optionIndex: ci, elapsedSeconds: 5 + i }, tokenC);
+      check(`partida C resposta ${i + 1}`, a.status === 200, JSON.stringify(a.json));
+    }
+    const abandon = await req('POST', '/api/run/abandon', {}, tokenC);
+    check('desistir da rodada (200)', abandon.status === 200 && abandon.json.ok === true, JSON.stringify(abandon.json));
+    const meC = await req('GET', '/api/me', null, tokenC);
+    check('depois de desistir: sem partida ativa, sem resultado, sem ranking', meC.json && meC.json.activeRun === null && meC.json.lastResult === null && meC.json.ranking === null, JSON.stringify({ activeRun: meC.json && meC.json.activeRun, lastResult: meC.json && meC.json.lastResult, ranking: meC.json && meC.json.ranking }));
+    check('desistir não muda cartas nem best marks', meC.json && meC.json.player.unlockedCards.length === 0 && meC.json.player.bestPoints === 0 && meC.json.player.bestCorrect === 0, JSON.stringify(meC.json && meC.json.player));
+    check('desistir não mexe no orquidário (continua saudável)', meC.json && meC.json.garden && meC.json.garden.state === 'healthy', JSON.stringify(meC.json && meC.json.garden));
+    const rankingAfterAbandon = await req('GET', '/api/ranking');
+    check('desistir não entra no ranking (só A e B)', rankingAfterAbandon.json && rankingAfterAbandon.json.ranking.length === 2, JSON.stringify(rankingAfterAbandon.json && rankingAfterAbandon.json.ranking));
+    const abandonAgain = await req('POST', '/api/run/abandon', {}, tokenC);
+    check('desistir sem partida em andamento é recusado (400)', abandonAgain.status === 400, JSON.stringify(abandonAgain.json));
+    const startC2 = await req('POST', '/api/run/start', {}, tokenC);
+    check('depois de desistir dá para começar uma partida nova', startC2.status === 200 && startC2.json.stepIndex === 0 && startC2.json.runId !== startC.json.runId, JSON.stringify(startC2.json));
+
+    console.log('== Trocar senha (logado) ==');
+    const changeWrong = await req('POST', '/api/change-password', { currentPassword: 'errada', newPassword: 'novasenha', confirmPassword: 'novasenha' }, tokenB);
+    check('senha atual errada é recusada (401)', changeWrong.status === 401, JSON.stringify(changeWrong.json));
+    const changeShort = await req('POST', '/api/change-password', { currentPassword: 'teste123', newPassword: 'abc', confirmPassword: 'abc' }, tokenB);
+    check('senha nova curta é recusada (400)', changeShort.status === 400, JSON.stringify(changeShort.json));
+    const changeMismatch = await req('POST', '/api/change-password', { currentPassword: 'teste123', newPassword: 'novasenha', confirmPassword: 'outra' }, tokenB);
+    check('confirmação diferente é recusada (400)', changeMismatch.status === 400, JSON.stringify(changeMismatch.json));
+    const changeOk = await req('POST', '/api/change-password', { currentPassword: 'teste123', newPassword: 'novasenha', confirmPassword: 'novasenha' }, tokenB);
+    check('troca de senha (200)', changeOk.status === 200 && changeOk.json.ok === true, JSON.stringify(changeOk.json));
+    const loginNew = await req('POST', '/api/auth/login', { phone: '(21) 8765-4321', password: 'novasenha' });
+    check('login com a senha nova funciona', loginNew.status === 200 && !!loginNew.json.token, JSON.stringify(loginNew.json));
+    const loginOld = await req('POST', '/api/auth/login', { phone: '(21) 8765-4321', password: 'teste123' });
+    check('senha antiga não entra mais (401)', loginOld.status === 401, JSON.stringify(loginOld.json));
+
+    console.log('== E-mail da conta ==');
+    const regD = await req('POST', '/api/auth/register', {
+      name: 'Daniela Teste', phone: '(61) 98765-4321', password: 'teste123', email: 'daniela@exemplo.com',
+    });
+    check('cadastro da jogadora D com e-mail', regD.status === 201 && regD.json.player.email === 'daniela@exemplo.com', JSON.stringify(regD.json && regD.json.player));
+    const tokenD = regD.json.token;
+    const badEmail = await req('POST', '/api/email', { email: 'nao-e-email' }, tokenD);
+    check('trocar e-mail para um inválido é recusado (400)', badEmail.status === 400, JSON.stringify(badEmail.json));
+    const emailOk = await req('POST', '/api/email', { email: 'daniela-nova@exemplo.com' }, tokenD);
+    check('trocar e-mail (200)', emailOk.status === 200 && emailOk.json.email === 'daniela-nova@exemplo.com', JSON.stringify(emailOk.json));
+    const meD = await req('GET', '/api/me', null, tokenD);
+    check('/api/me mostra o e-mail novo', meD.json && meD.json.player.email === 'daniela-nova@exemplo.com', JSON.stringify(meD.json && meD.json.player));
+
+    console.log('== Recuperação de senha por e-mail ==');
+    // Jogadora B não tem e-mail: resposta genérica e nenhum e-mail enviado.
+    const forgotB = await req('POST', '/api/forgot-password', { phone: '(21) 8765-4321' });
+    check('sem e-mail cadastrado: resposta genérica (200) e nenhum e-mail', forgotB.status === 200 && forgotB.json.ok === true && sentEmails.length === 0, JSON.stringify(forgotB.json));
+    const forgotC = await req('POST', '/api/forgot-password', { phone: '(41) 98765-4321' });
+    check('pedido de código (200)', forgotC.status === 200 && forgotC.json.ok === true, JSON.stringify(forgotC.json));
+    check('1 e-mail enviado para a Catarina, com remetente e assunto', sentEmails.length === 1 && sentEmails[0].body && JSON.stringify(sentEmails[0].body.to) === JSON.stringify(['catarina@exemplo.com']) && sentEmails[0].body.from === 'Desafio Mais Orquídeas <teste@maisorquideas.com.br>' && /código/i.test(sentEmails[0].body.subject || ''), JSON.stringify(sentEmails[0]));
+    const codeMatch = (sentEmails[0].body.text || '').match(/\b(\d{6})\b/);
+    check('e-mail traz um código de 6 números', !!codeMatch, sentEmails[0].body && sentEmails[0].body.text);
+    const codeC = codeMatch[1];
+    const resetWrong = await req('POST', '/api/reset-password', { phone: '(41) 98765-4321', code: '000000', newPassword: 'senhaC1', confirmPassword: 'senhaC1' });
+    check('código errado é recusado (400)', resetWrong.status === 400, JSON.stringify(resetWrong.json));
+    const resetOk = await req('POST', '/api/reset-password', { phone: '(41) 98765-4321', code: codeC, newPassword: 'senhaC1', confirmPassword: 'senhaC1' });
+    check('código certo troca a senha (200)', resetOk.status === 200 && resetOk.json.ok === true, JSON.stringify(resetOk.json));
+    const loginCNew = await req('POST', '/api/auth/login', { phone: '(41) 98765-4321', password: 'senhaC1' });
+    check('login com a senha recuperada funciona', loginCNew.status === 200 && !!loginCNew.json.token, JSON.stringify(loginCNew.json));
+    const reuse = await req('POST', '/api/reset-password', { phone: '(41) 98765-4321', code: codeC, newPassword: 'outra1', confirmPassword: 'outra1' });
+    check('código usado não vale de novo (400)', reuse.status === 400, JSON.stringify(reuse.json));
+    // Limite: 3 códigos por hora. Já foi 1 (o da Catarina); mais 2 passam, o 4º é barrado.
+    const forgotC2 = await req('POST', '/api/forgot-password', { phone: '(41) 98765-4321' });
+    check('2º código dentro da hora (200)', forgotC2.status === 200, JSON.stringify(forgotC2.json));
+    const forgotC3 = await req('POST', '/api/forgot-password', { phone: '(41) 98765-4321' });
+    check('3º código dentro da hora (200)', forgotC3.status === 200, JSON.stringify(forgotC3.json));
+    const forgotC4 = await req('POST', '/api/forgot-password', { phone: '(41) 98765-4321' });
+    check('4º código dentro da hora é barrado (429)', forgotC4.status === 429, JSON.stringify(forgotC4.json));
+    check('só 3 e-mails foram enviados para a Catarina', sentEmails.filter((e) => JSON.stringify(e.body.to) === JSON.stringify(['catarina@exemplo.com'])).length === 3, `e-mails=${sentEmails.length}`);
+    // Código expirado: pede um código para a Daniela e envelhece ele no banco.
+    const forgotD = await req('POST', '/api/forgot-password', { phone: '(61) 98765-4321' });
+    check('pedido de código para a Daniela (200)', forgotD.status === 200, JSON.stringify(forgotD.json));
+    const codeD = (sentEmails[sentEmails.length - 1].body.text || '').match(/\b(\d{6})\b/)[1];
+    setGarden('UPDATE password_resets SET expires_at = ? WHERE phone = ?', [new Date(Date.now() - 60000).toISOString(), '61987654321']);
+    const resetExpired = await req('POST', '/api/reset-password', { phone: '(61) 98765-4321', code: codeD, newPassword: 'senhaD1', confirmPassword: 'senhaD1' });
+    check('código expirado é recusado (400)', resetExpired.status === 400, JSON.stringify(resetExpired.json));
+
+    console.log('== Recuperação sem Resend configurado ==');
+    const TMP2 = fs.mkdtempSync(path.join(os.tmpdir(), 'desafio-teste-sem-resend-'));
+    const DB2 = path.join(TMP2, 'verify-game2.db');
+    const PORT2 = 3457;
+    const BASE2 = `http://localhost:${PORT2}`;
+    const server2 = spawn('node', ['server.js'], {
+      cwd: path.join(__dirname, '..'),
+      env: { ...process.env, PORT: String(PORT2), PUBLIC_BASE_URL: BASE2, GAME_DB: DB2 },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    try {
+      check('segundo servidor (sem Resend) responde', await waitReadyBase(BASE2));
+      const reg2 = await reqBase(BASE2, 'POST', '/api/auth/register', { name: 'Sem Resend', phone: '(71) 98765-4321', password: 'teste123', email: 'semresend@exemplo.com' });
+      check('cadastro no segundo servidor', reg2.status === 201, JSON.stringify(reg2.json));
+      const forgot2 = await reqBase(BASE2, 'POST', '/api/forgot-password', { phone: '(71) 98765-4321' });
+      check('sem Resend: erro claro 503, app não quebra', forgot2.status === 503 && /e-mail|configurad/i.test((forgot2.json && forgot2.json.error) || ''), JSON.stringify(forgot2.json));
+    } finally {
+      try { server2.kill('SIGTERM'); } catch (e) {}
+      try { fs.rmSync(TMP2, { recursive: true, force: true }); } catch (e) {}
+    }
+
     console.log('== Indicar amigos ==');
     const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${cfg.json.baseUrl}`;
     check('texto de indicar amigos contém o link público', referText.includes(BASE_URL));
@@ -286,6 +484,7 @@ async function waitReady() {
     process.exitCode = 1;
   } finally {
     stop();
+    try { mockResend.close(); } catch (e) {}
     try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}
   }
 })();

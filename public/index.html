@@ -27,12 +27,35 @@
         <label for="in-name">Nome completo</label>
         <input id="in-name" type="text" placeholder="Ex.: Maria Aparecida" autocomplete="name">
       </div>
+      <div id="field-email" style="display:none">
+        <label for="in-email-reg">E-mail (opcional, para recuperar a senha)</label>
+        <input id="in-email-reg" type="email" placeholder="Seu e-mail" autocomplete="email" inputmode="email">
+      </div>
       <label for="in-phone">Celular (WhatsApp com DDD)</label>
       <input id="in-phone" type="tel" placeholder="Ex.: 11 98765-4321" autocomplete="tel" inputmode="tel">
       <label for="in-password">Senha</label>
       <input id="in-password" type="password" placeholder="Sua senha" autocomplete="current-password">
       <button class="btn-primary" type="submit" id="auth-submit">Entrar</button>
     </form>
+    <button class="btn-ghost" id="btn-forgot" type="button">Esqueci minha senha</button>
+    <div id="forgot-box" style="display:none">
+      <div class="card">
+        <p>Digite seu celular que a gente manda um código de 6 números no seu e-mail. Ele vale por 15 minutos.</p>
+        <label for="in-forgot-phone">Celular (WhatsApp com DDD)</label>
+        <input id="in-forgot-phone" type="tel" placeholder="Ex.: 11 98765-4321" autocomplete="tel" inputmode="tel">
+        <button class="btn-secondary" id="btn-send-code" type="button">Enviar código por e-mail</button>
+        <div id="forgot-code-box" style="display:none">
+          <label for="in-reset-code">Código (6 números)</label>
+          <input id="in-reset-code" type="text" placeholder="Ex.: 123456" inputmode="numeric" maxlength="6">
+          <label for="in-reset-password">Senha nova</label>
+          <input id="in-reset-password" type="password" placeholder="A senha nova" autocomplete="new-password">
+          <label for="in-reset-confirm">Confirmar senha nova</label>
+          <input id="in-reset-confirm" type="password" placeholder="Digite a senha nova de novo" autocomplete="new-password">
+          <button class="btn-primary" id="btn-reset-password" type="button">Trocar minha senha</button>
+        </div>
+        <p class="small" id="forgot-msg"></p>
+      </div>
+    </div>
     <p class="small">Seu progresso, suas cartas e seu orquidário virtual ficam salvos na sua conta. É só entrar com o mesmo número que tudo volta.</p>
   </section>
 
@@ -68,10 +91,31 @@
       </div>
       <div class="progress"><div id="home-progress" style="width:0%"></div></div>
       <p style="text-align:center;margin:4px 0" id="home-cards-count"></p>
+      <p style="text-align:center;margin:4px 0;font-weight:700" id="home-rank"></p>
     </div>
     <button class="btn-primary" id="btn-play" type="button">▶ Jogar</button>
+    <button class="btn-danger" id="btn-abandon" type="button" style="display:none">🔁 Começar de novo</button>
+    <button class="btn-secondary" id="btn-last-result" type="button" style="display:none">📝 Ver o que errei na última partida</button>
     <button class="btn-secondary" id="btn-ranking" type="button">🏆 Ver o ranking</button>
     <button class="btn-ghost" id="btn-refer" type="button">📣 Indicar amigos</button>
+    <button class="btn-ghost" id="btn-account" type="button">⚙️ Minha conta</button>
+    <div id="account-box" style="display:none">
+      <div class="card">
+        <h2>Minha conta</h2>
+        <label for="in-email">E-mail (para recuperar a senha)</label>
+        <input id="in-email" type="email" placeholder="Seu e-mail" autocomplete="email" inputmode="email">
+        <button class="btn-secondary" id="btn-save-email" type="button">Salvar e-mail</button>
+        <h2>Trocar senha</h2>
+        <label for="in-current-password">Senha atual</label>
+        <input id="in-current-password" type="password" placeholder="Sua senha atual" autocomplete="current-password">
+        <label for="in-new-password">Senha nova</label>
+        <input id="in-new-password" type="password" placeholder="A senha nova" autocomplete="new-password">
+        <label for="in-confirm-password">Confirmar senha nova</label>
+        <input id="in-confirm-password" type="password" placeholder="Digite a senha nova de novo" autocomplete="new-password">
+        <button class="btn-secondary" id="btn-change-password" type="button">Trocar senha</button>
+        <p class="small" id="account-msg"></p>
+      </div>
+    </div>
 
     <h2>Mapa das fases</h2>
     <p class="map-status" id="map-phase1">Você está aqui — 0 de 5 cartas</p>
@@ -135,6 +179,10 @@
       <p class="result-line" id="result-score"></p>
       <p class="result-line" id="result-time"></p>
       <p class="result-line" id="result-flower"></p>
+    </div>
+    <div id="result-wrong" style="display:none">
+      <h2>O que você errou</h2>
+      <div id="result-wrong-list"></div>
     </div>
     <div id="result-achievement" style="display:none">
       <h2>Sua carta de conquista</h2>

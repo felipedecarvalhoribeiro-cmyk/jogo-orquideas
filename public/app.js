@@ -150,6 +150,7 @@ function setMode(m) {
   $('tab-login').classList.toggle('on', m === 'login');
   $('tab-register').classList.toggle('on', m === 'register');
   $('field-name').style.display = m === 'register' ? 'block' : 'none';
+  $('field-email').style.display = m === 'register' ? 'block' : 'none';
   $('auth-submit').textContent = m === 'register' ? 'Criar minha conta' : 'Entrar';
   $('auth-error').classList.remove('show');
 }
@@ -166,7 +167,8 @@ $('auth-form').onsubmit = async (e) => {
     let data;
     if (mode === 'register') {
       const name = $('in-name').value.trim();
-      data = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, phone, password }) });
+      const email = $('in-email-reg').value.trim();
+      data = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, phone, password, email }) });
     } else {
       data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ phone, password }) });
     }
@@ -176,6 +178,47 @@ $('auth-form').onsubmit = async (e) => {
   } catch (ex) {
     err.textContent = ex.message;
     err.classList.add('show');
+  }
+};
+
+// ---------- esqueci a senha (código por e-mail) ----------
+$('btn-forgot').onclick = () => {
+  const box = $('forgot-box');
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  $('forgot-msg').textContent = '';
+};
+
+$('btn-send-code').onclick = async () => {
+  const msg = $('forgot-msg');
+  msg.textContent = '';
+  const phone = $('in-forgot-phone').value.trim();
+  if (!phone) { msg.textContent = 'Digite seu celular com DDD.'; return; }
+  try {
+    const data = await api('/api/forgot-password', { method: 'POST', body: JSON.stringify({ phone }) });
+    msg.textContent = data.message || 'Se esse número tiver um e-mail cadastrado, o código chegou lá. Ele vale por 15 minutos.';
+    $('forgot-code-box').style.display = 'block';
+  } catch (ex) {
+    msg.textContent = ex.message;
+  }
+};
+
+$('btn-reset-password').onclick = async () => {
+  const msg = $('forgot-msg');
+  msg.textContent = '';
+  const phone = $('in-forgot-phone').value.trim();
+  const code = $('in-reset-code').value.trim();
+  const newPassword = $('in-reset-password').value;
+  const confirmPassword = $('in-reset-confirm').value;
+  try {
+    await api('/api/reset-password', { method: 'POST', body: JSON.stringify({ phone, code, newPassword, confirmPassword }) });
+    msg.textContent = 'Senha trocada! Agora entre com a senha nova.';
+    $('forgot-code-box').style.display = 'none';
+    $('in-reset-code').value = '';
+    $('in-reset-password').value = '';
+    $('in-reset-confirm').value = '';
+    setMode('login');
+  } catch (ex) {
+    msg.textContent = ex.message;
   }
 };
 
@@ -284,6 +327,15 @@ function renderHome() {
   const unlocked = p.unlockedCards.length;
   $('home-progress').style.width = `${(unlocked / 5) * 100}%`;
   $('home-cards-count').textContent = `${unlocked} de 5 cartas desbloqueadas`;
+  // Posição no ranking na tela inicial (ou o convite para entrar nele).
+  const rk = me.ranking;
+  $('home-rank').textContent = rk
+    ? `🏆 Você está em ${rk.rank}º lugar no ranking — ${rk.points} pts em ${fmtTime(rk.time)}`
+    : 'Você ainda não está no ranking — jogue para entrar!';
+  // Desistir da rodada só aparece quando há uma partida em andamento.
+  $('btn-abandon').style.display = me.activeRun ? 'block' : 'none';
+  // Rever o que errou só aparece quando há uma partida terminada.
+  $('btn-last-result').style.display = me.lastResult ? 'block' : 'none';
   $('map-phase1').textContent = p.completedChallenge
     ? 'Concluída! Você venceu a Fase 1 🎉'
     : `Você está aqui — ${unlocked} de 5 cartas`;
@@ -314,6 +366,66 @@ $('btn-play').onclick = () => {
 };
 $('btn-howto-play').onclick = startGame;
 $('btn-howto-back').onclick = () => renderHome();
+
+// Desistir da rodada: confirma, abandona (sem registrar no ranking) e
+// começa uma partida nova.
+$('btn-abandon').onclick = async () => {
+  if (!confirm('Tem certeza? Você vai perder o progresso desta rodada.')) return;
+  try {
+    await api('/api/run/abandon', { method: 'POST' });
+    await startGame();
+  } catch (ex) { alert(ex.message); }
+};
+
+// Rever o que errou na última partida (funciona mesmo depois de atualizar
+// a página: o resultado vem do servidor).
+$('btn-last-result').onclick = () => {
+  if (me.lastResult) showResult(me.lastResult);
+};
+
+// ---------- minha conta (e-mail + trocar senha) ----------
+$('btn-account').onclick = () => {
+  const box = $('account-box');
+  const opening = box.style.display === 'none';
+  box.style.display = opening ? 'block' : 'none';
+  if (opening) {
+    $('in-email').value = me.player.email || '';
+    $('account-msg').textContent = '';
+  }
+};
+
+$('btn-save-email').onclick = async () => {
+  const msg = $('account-msg');
+  msg.textContent = '';
+  try {
+    const data = await api('/api/email', { method: 'POST', body: JSON.stringify({ email: $('in-email').value.trim() }) });
+    me.player.email = data.email;
+    msg.textContent = 'E-mail salvo! É nele que chega o código se você esquecer a senha.';
+  } catch (ex) {
+    msg.textContent = ex.message;
+  }
+};
+
+$('btn-change-password').onclick = async () => {
+  const msg = $('account-msg');
+  msg.textContent = '';
+  try {
+    await api('/api/change-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        currentPassword: $('in-current-password').value,
+        newPassword: $('in-new-password').value,
+        confirmPassword: $('in-confirm-password').value,
+      }),
+    });
+    msg.textContent = 'Senha trocada!';
+    $('in-current-password').value = '';
+    $('in-new-password').value = '';
+    $('in-confirm-password').value = '';
+  } catch (ex) {
+    msg.textContent = ex.message;
+  }
+};
 
 // ---------- mapa das fases (caminho sinuoso, estilo Candy Crush) ----------
 // Uma parada por ESPÉCIE/desafio, não uma por carta: o desafio das
@@ -517,6 +629,25 @@ function showResult(fin) {
     $('result-flower').textContent = 'Sua orquídea ainda não floresceu. Jogue de novo para tentar o gabarito!';
   }
   $('btn-replay').style.display = 'block';
+  // Revisão das erradas: a pergunta (ou o sintoma do ataque), o que o
+  // jogador respondeu, a resposta certa e a explicação. Vem do servidor
+  // junto com o resultado — a explicação é o texto que já existe no jogo.
+  const wrongBox = $('result-wrong');
+  const wrongList = $('result-wrong-list');
+  const wrong = fin.wrongAnswers || [];
+  if (wrong.length) {
+    wrongBox.style.display = 'block';
+    wrongList.innerHTML = wrong.map((w) => `
+      <div class="card wrong-item">
+        <p class="wrong-q">${w.kind === 'pest' ? '⚠️ Ataque de praga' : 'Pergunta'}: ${escapeHtml(w.question)}</p>
+        <p>Você respondeu: <b>${escapeHtml(w.yourAnswer)}</b></p>
+        <p>Resposta certa: <b>${escapeHtml(w.correctAnswer)}</b></p>
+        <p class="wrong-exp">${escapeHtml(w.explanation)}</p>
+      </div>`).join('');
+  } else {
+    wrongBox.style.display = 'none';
+    wrongList.innerHTML = '';
+  }
   // A carta de conquista é a arte do Mestre ("Você é o Mestre das
   // Cattleyas"), uma imagem fixa: aparece em todo gabarito.
   if (fin.perfect) {

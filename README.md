@@ -38,6 +38,8 @@ Variáveis de ambiente:
 | `PUBLIC_BASE_URL` | Endereço público do jogo, usado nos links de "Indicar amigos" e de compartilhar | `http://localhost:PORT` |
 | `GAME_DB` | Caminho do arquivo SQLite | `./data/game.db` |
 | `DATABASE_URL` | Quando definido, o jogo usa um Postgres gerenciado (Neon/Supabase) em vez do SQLite local | — |
+| `RESEND_API_KEY` | Chave do Resend, para enviar o código de recuperação de senha por e-mail. Sem ela, o "esqueci a senha" devolve erro claro em vez de quebrar | — |
+| `RESEND_FROM` | Remetente do e-mail de recuperação, ex.: `Desafio Mais Orquídeas <oi@maisorquideas.com.br>` | — |
 
 ## Como o jogo funciona
 
