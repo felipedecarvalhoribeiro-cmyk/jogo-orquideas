@@ -37,6 +37,9 @@ db.exec(`
     garden_dead INTEGER NOT NULL DEFAULT 0,
     garden_log TEXT NOT NULL DEFAULT '[]',
     garden_flowered INTEGER NOT NULL DEFAULT 0,
+    garden_water_level INTEGER,
+    garden_fertilizer_level INTEGER,
+    garden_dead_cause TEXT,
     email TEXT,
     last_seen_rank INTEGER
   );
@@ -88,6 +91,9 @@ db.exec(`
     ['garden_dead', 'INTEGER NOT NULL DEFAULT 0'],
     ['garden_log', "TEXT NOT NULL DEFAULT '[]'"],
     ['garden_flowered', 'INTEGER NOT NULL DEFAULT 0'],
+    ['garden_water_level', 'INTEGER'],
+    ['garden_fertilizer_level', 'INTEGER'],
+    ['garden_dead_cause', 'TEXT'],
     ['email', 'TEXT'],
     ['last_seen_rank', 'INTEGER'],
   ];

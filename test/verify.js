@@ -147,22 +147,22 @@ async function waitReady() {
     };
     const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
     const me0 = await req('GET', '/api/me', null, tokenA);
-    check('orquidário começa saudável, barrinhas cheias', me0.json && me0.json.garden && me0.json.garden.state === 'healthy' && me0.json.garden.waterLevel === 100 && me0.json.garden.fertilizerLevel === 100 && me0.json.garden.canWater === false && me0.json.garden.canFeed === false, JSON.stringify(me0.json && me0.json.garden));
+    check('orquidário começa saudável, barrinhas cheias (botões ligados até 200%)', me0.json && me0.json.garden && me0.json.garden.state === 'healthy' && me0.json.garden.waterLevel === 100 && me0.json.garden.fertilizerLevel === 100 && me0.json.garden.canWater === true && me0.json.garden.canFeed === true, JSON.stringify(me0.json && me0.json.garden));
     setGarden('UPDATE players SET garden_watered_at = ? WHERE id = ?', [daysAgo(3), regA.json.player.id]);
     const me1 = await req('GET', '/api/me', null, tokenA);
     check('água cai 20% por dia (3 dias = 40%)', me1.json && me1.json.garden && me1.json.garden.waterLevel === 40 && me1.json.garden.canWater === true, JSON.stringify(me1.json && me1.json.garden));
     const water = await req('POST', '/api/garden/water', {}, tokenA);
-    check('regar enche a água até 100%', water.status === 200 && water.json.garden && water.json.garden.waterLevel === 100 && water.json.garden.canWater === false, JSON.stringify(water.json));
+    check('regar soma +10% de água (40% → 50%)', water.status === 200 && water.json.garden && water.json.garden.waterLevel === 50 && water.json.garden.canWater === true, JSON.stringify(water.json));
     const water2 = await req('POST', '/api/garden/water', {}, tokenA);
-    check('regar com a barrinha cheia é recusado', water2.status === 400, JSON.stringify(water2.json));
+    check('regar de novo soma mais 10% (50% → 60%)', water2.status === 200 && water2.json.garden && water2.json.garden.waterLevel === 60, JSON.stringify(water2.json));
     setGarden('UPDATE players SET garden_fed_at = ? WHERE id = ?', [daysAgo(5), regA.json.player.id]);
     const me2 = await req('GET', '/api/me', null, tokenA);
     check('adubo cai 10% por dia (5 dias = 50%)', me2.json && me2.json.garden && me2.json.garden.fertilizerLevel === 50 && me2.json.garden.canFeed === true, JSON.stringify(me2.json && me2.json.garden));
     const feed = await req('POST', '/api/garden/feed', {}, tokenA);
-    check('adubar enche o adubo até 100%', feed.status === 200 && feed.json.garden && feed.json.garden.fertilizerLevel === 100 && feed.json.garden.canFeed === false, JSON.stringify(feed.json));
+    check('adubar soma +20% de adubo (50% → 70%)', feed.status === 200 && feed.json.garden && feed.json.garden.fertilizerLevel === 70 && feed.json.garden.canFeed === true, JSON.stringify(feed.json));
     setGarden('UPDATE players SET garden_watered_at = ?, garden_fed_at = ? WHERE id = ?', [daysAgo(6), new Date().toISOString(), regA.json.player.id]);
     const me3 = await req('GET', '/api/me', null, tokenA);
-    check('água zerada murcha a planta', me3.json && me3.json.garden && me3.json.garden.state === 'wilted' && me3.json.garden.waterLevel === 0 && me3.json.garden.fertilizerLevel === 100, JSON.stringify(me3.json && me3.json.garden));
+    check('água zerada murcha a planta', me3.json && me3.json.garden && me3.json.garden.state === 'wilted' && me3.json.garden.waterLevel === 0 && me3.json.garden.fertilizerLevel === 70, JSON.stringify(me3.json && me3.json.garden));
     const water3 = await req('POST', '/api/garden/water', {}, tokenA);
     check('regar a planta murcha recupera ela', water3.status === 200 && water3.json.garden && water3.json.garden.state === 'healthy', JSON.stringify(water3.json));
     const plantsList = await req('GET', '/api/plants');
@@ -294,7 +294,7 @@ async function waitReady() {
     }
     check('terceira partida terminada', last3.json && last3.json.finished && last3.json.finished.perfect === true);
     const meNew = await req('GET', '/api/me', null, tokenA);
-    check('terminar a fase ganha um vaso novo (saudável)', meNew.json && meNew.json.garden && meNew.json.garden.state === 'healthy', JSON.stringify(meNew.json && meNew.json.garden));
+    check('terminar a fase ganha um vaso novo (saudável, 100/100)', meNew.json && meNew.json.garden && meNew.json.garden.state === 'healthy' && meNew.json.garden.waterLevel === 100 && meNew.json.garden.fertilizerLevel === 100, JSON.stringify(meNew.json && meNew.json.garden));
 
     console.log('== Resposta errada ensina ==');
     await req('POST', '/api/mascot', { plantId: 'helen' }, tokenB);
@@ -359,6 +359,47 @@ async function waitReady() {
     check('app.js tem a animação de cuidado (gotas e grânulos)', appJs2.text.includes('playCareAnimation') && appJs2.text.includes('fx-drop') && appJs2.text.includes('fx-granule') && appJs2.text.includes('💧'));
     const styleCss = await req('GET', '/style.css');
     check('style.css tem a animação de queda (fx-fall)', styleCss.status === 200 && styleCss.text.includes('@keyframes fx-fall') && styleCss.text.includes('.care-fx'));
+
+    console.log('== Excesso de água e adubo ==');
+    // A jogadora A acabou de ganhar um vaso novo (100/100, saudável).
+    // Regar soma +10% por clique e o nível pode passar de 100%.
+    const w1 = await req('POST', '/api/garden/water', {}, tokenA);
+    check('regar com a barrinha cheia soma +10% (100% → 110%)', w1.status === 200 && w1.json.garden && w1.json.garden.waterLevel === 110 && w1.json.garden.state === 'healthy' && w1.json.garden.canWater === true, JSON.stringify(w1.json && w1.json.garden));
+    let lastW = w1;
+    for (let i = 0; i < 3; i++) {
+      lastW = await req('POST', '/api/garden/water', {}, tokenA);
+    }
+    check('110–140% continua saudável', lastW.status === 200 && lastW.json.garden && lastW.json.garden.waterLevel === 140 && lastW.json.garden.state === 'healthy', JSON.stringify(lastW.json && lastW.json.garden));
+    const w150 = await req('POST', '/api/garden/water', {}, tokenA);
+    check('150% de água: planta quase morta (em risco)', w150.status === 200 && w150.json.garden && w150.json.garden.waterLevel === 150 && w150.json.garden.state === 'atrisk' && w150.json.garden.canWater === true, JSON.stringify(w150.json && w150.json.garden));
+    // A planta quase morta se recupera sozinha quando a água baixa.
+    setGarden('UPDATE players SET garden_watered_at = ? WHERE id = ?', [daysAgo(1), regA.json.player.id]);
+    const meAtRisk = await req('GET', '/api/me', null, tokenA);
+    check('1 dia depois a água baixou para 130% e a planta se recuperou', meAtRisk.json && meAtRisk.json.garden && meAtRisk.json.garden.waterLevel === 130 && meAtRisk.json.garden.state === 'healthy', JSON.stringify(meAtRisk.json && meAtRisk.json.garden));
+    // Leva a água até 200% e a planta morre por excesso.
+    let lastW2 = null;
+    for (let i = 0; i < 7; i++) {
+      lastW2 = await req('POST', '/api/garden/water', {}, tokenA);
+    }
+    check('200% de água: planta morre por excesso', lastW2.status === 200 && lastW2.json.garden && lastW2.json.garden.waterLevel === 200 && lastW2.json.garden.state === 'dead' && lastW2.json.garden.deadCause === 'excess', JSON.stringify(lastW2.json && lastW2.json.garden));
+    const waterDeadEx = await req('POST', '/api/garden/water', {}, tokenA);
+    check('planta morta por excesso não aceita rega', waterDeadEx.status === 400, JSON.stringify(waterDeadEx.json));
+    const meDeadEx = await req('GET', '/api/me', null, tokenA);
+    check('morte por excesso fica registrada (causa excess)', meDeadEx.json && meDeadEx.json.garden && meDeadEx.json.garden.state === 'dead' && meDeadEx.json.garden.deadCause === 'excess', JSON.stringify(meDeadEx.json && meDeadEx.json.garden));
+    // Vaso novo via banco: zera a morte e volta os níveis para 100%.
+    setGarden("UPDATE players SET garden_plant_at = ?, garden_watered_at = NULL, garden_fed_at = NULL, garden_log = '[]', garden_dead = 0, garden_dead_cause = NULL, garden_water_level = 100, garden_fertilizer_level = 100 WHERE id = ?", [new Date().toISOString(), regA.json.player.id]);
+    const meFresh = await req('GET', '/api/me', null, tokenA);
+    check('vaso novo (100/100, saudável)', meFresh.json && meFresh.json.garden && meFresh.json.garden.state === 'healthy' && meFresh.json.garden.waterLevel === 100 && meFresh.json.garden.fertilizerLevel === 100, JSON.stringify(meFresh.json && meFresh.json.garden));
+    // Água em 150% (5 regas) e adubo em 130%: quase morta, não morta.
+    for (let i = 0; i < 5; i++) await req('POST', '/api/garden/water', {}, tokenA);
+    setGarden('UPDATE players SET garden_fertilizer_level = ?, garden_fed_at = ? WHERE id = ?', [130, new Date().toISOString(), regA.json.player.id]);
+    const meBoth = await req('GET', '/api/me', null, tokenA);
+    check('água 150% e adubo 130%: quase morta, não morta', meBoth.json && meBoth.json.garden && meBoth.json.garden.waterLevel === 150 && meBoth.json.garden.fertilizerLevel === 130 && meBoth.json.garden.state === 'atrisk', JSON.stringify(meBoth.json && meBoth.json.garden));
+    const feedBoth = await req('POST', '/api/garden/feed', {}, tokenA);
+    check('adubo em 150% com a água em 150%: planta morre', feedBoth.status === 200 && feedBoth.json.garden && feedBoth.json.garden.waterLevel === 150 && feedBoth.json.garden.fertilizerLevel === 150 && feedBoth.json.garden.state === 'dead' && feedBoth.json.garden.deadCause === 'excess', JSON.stringify(feedBoth.json && feedBoth.json.garden));
+    // Cliente: barrinha amarela/vermelha, aviso de excesso e botão com incremento.
+    check('app.js tem a cor da barrinha, o aviso de excesso e o incremento no botão', appJs2.text.includes('barClass') && appJs2.text.includes("'warn'") && appJs2.text.includes("'over'") && appJs2.text.includes('Excesso de água') && appJs2.text.includes('Regar (+10%)') && appJs2.text.includes('Adubar (+20%)'));
+    check('style.css tem amarelo e vermelho para a barrinha de excesso', styleCss.text.includes('.warn') && styleCss.text.includes('.over') && styleCss.text.includes('#ffc107') && styleCss.text.includes('#e53935'));
 
     console.log('== Desistir da rodada ==');
     const regC = await req('POST', '/api/auth/register', {

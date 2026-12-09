@@ -108,6 +108,9 @@ button:disabled { opacity: 0.55; cursor: default; }
 .garden-bar-row span:last-child { width: 42px; text-align: right; font-weight: 700; }
 .garden-bar .fill-water { background: #4fc3f7; }
 .garden-bar .fill-feed { background: #8bc34a; }
+/* Excesso (Mestre, 2026-12-09): 101–149% amarela, 150% ou mais vermelha. */
+#bar-water.warn, #bar-feed.warn, .garden-bar .fill-water.warn, .garden-bar .fill-feed.warn { background: #ffc107; }
+#bar-water.over, #bar-feed.over, .garden-bar .fill-water.over, .garden-bar .fill-feed.over { background: #e53935; }
 
 /* Visão do orquidário virtual: grade de vasos, pronta para vários
    (um vaso por fase, na Fase 2). Hoje é um vaso só. */

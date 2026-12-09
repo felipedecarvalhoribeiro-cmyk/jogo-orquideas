@@ -271,20 +271,52 @@ function plantById(id) { return plants.find((p) => p.id === id); }
 function gardenPlantHTML(plant, stage, garden) {
   if (plant && garden) {
     if (garden.state === 'dead' && plant.dead) return `<img class="garden-img" src="${plant.dead}" alt="Orquídea morta">`;
-    if (garden.state === 'wilted' && plant.wilted) return `<img class="garden-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
+    // Quase morta por excesso mostra a mesma imagem de murchinha — o
+    // aviso (texto) é que diz que o problema é o excesso, não a falta.
+    if ((garden.state === 'wilted' || garden.state === 'atrisk') && plant.wilted) return `<img class="garden-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
     if (garden.state === 'flowered' && plant.stages) return `<img class="garden-img" src="${plant.stages[4]}" alt="Orquídea florida no orquidário">`;
     if (plant.stages) return `<img class="garden-img" src="${plant.stages[stage - 1]}" alt="Orquídea do seu orquidário virtual">`;
   }
   return mascotSVG(stage, plant);
 }
 
+// Cor da barrinha (Mestre, 2026-12-09): até 100% normal, 101–149%
+// amarela, 150% ou mais vermelha. A largura trava em 100% (barrinha
+// cheia) e o número mostra o percentual de verdade (110, 120, 150...).
+function barClass(level) {
+  if (level >= 150) return 'over';
+  if (level > 100) return 'warn';
+  return '';
+}
+
 function gardenStatusText(g) {
   if (!g) return '';
-  if (g.state === 'dead') return 'A planta morreu por falta de cuidado.';
+  if (g.state === 'dead') {
+    if (g.deadCause === 'excess') return 'A planta morreu por excesso de água ou adubo. Cuidar demais também mata!';
+    return 'A planta morreu por falta de cuidado.';
+  }
+  if (g.state === 'atrisk') {
+    if (g.waterLevel >= 150 && g.fertilizerLevel >= 150) return 'Excesso de água e adubo! A planta está em risco de morte — deixe ela secar um pouco.';
+    if (g.waterLevel >= 150) return 'Excesso de água! A planta está encharcada — deixe ela secar um pouco.';
+    return 'Excesso de adubo! A planta está com as raízes queimadas — não adube por uns dias.';
+  }
   if (g.state === 'wilted') return 'Sua orquídea está murchinha! Alguma barrinha zerou — regue e adube.';
   if (g.state === 'flowered') return 'Sua orquídea floresceu no orquidário! 🌸';
   if (g.streak > 0) return `Semanas de cuidado: ${g.streak} de 4 — faltam ${4 - g.streak} para florir!`;
-  return 'Cuide da sua orquídea: água cai 20% por dia, adubo 10% por dia.';
+  return 'Cuide da sua orquídea: água cai 20% por dia, adubo 10% por dia. Regar soma +10%, adubar soma +20% — cuidado com o excesso!';
+}
+
+// Texto do botão de cuidado: mostra o incremento quando a barrinha já
+// está cheia (cada clique soma e pode passar de 100%).
+function careButtonLabel(kind, level) {
+  if (kind === 'w') {
+    if (level >= 200) return '💧 Cheia';
+    if (level >= 100) return '💧 Regar (+10%)';
+    return '💧 Regar';
+  }
+  if (level >= 200) return '🌿 Cheio';
+  if (level >= 100) return '🌿 Adubar (+20%)';
+  return '🌿 Adubar';
 }
 
 function renderGarden(g) {
@@ -294,14 +326,18 @@ function renderGarden(g) {
   $('garden-bars').style.display = dead ? 'none' : 'block';
   $('garden-care').style.display = dead ? 'none' : 'flex';
   if (g) {
-    $('bar-water').style.width = `${g.waterLevel}%`;
+    const bw = $('bar-water');
+    const bf = $('bar-feed');
+    bw.style.width = `${Math.min(g.waterLevel, 100)}%`;
+    bw.className = barClass(g.waterLevel);
     $('bar-water-pct').textContent = `${g.waterLevel}%`;
-    $('bar-feed').style.width = `${g.fertilizerLevel}%`;
+    bf.style.width = `${Math.min(g.fertilizerLevel, 100)}%`;
+    bf.className = barClass(g.fertilizerLevel);
     $('bar-feed-pct').textContent = `${g.fertilizerLevel}%`;
     $('btn-water').disabled = !g.canWater;
     $('btn-feed').disabled = !g.canFeed;
-    $('btn-water').textContent = g.waterLevel >= 100 ? '💧 Cheia ✓' : '💧 Regar';
-    $('btn-feed').textContent = g.fertilizerLevel >= 100 ? '🌿 Cheio ✓' : '🌿 Adubar';
+    $('btn-water').textContent = careButtonLabel('w', g.waterLevel);
+    $('btn-feed').textContent = careButtonLabel('f', g.fertilizerLevel);
   }
 }
 
@@ -377,12 +413,12 @@ function renderGardenView() {
     <p style="text-align:center;margin:6px 0">${escapeHtml(gardenStatusText(g))}</p>
     ${dead ? '<p class="garden-dead">Jogue novamente para ganhar outra orquídea</p>' : `
     <div class="garden-bars">
-      <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div class="fill-water" style="width:${g.waterLevel}%"></div></div><span>${g.waterLevel}%</span></div>
-      <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div class="fill-feed" style="width:${g.fertilizerLevel}%"></div></div><span>${g.fertilizerLevel}%</span></div>
+      <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div class="fill-water ${barClass(g.waterLevel)}" style="width:${Math.min(g.waterLevel, 100)}%"></div></div><span>${g.waterLevel}%</span></div>
+      <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div class="fill-feed ${barClass(g.fertilizerLevel)}" style="width:${Math.min(g.fertilizerLevel, 100)}%"></div></div><span>${g.fertilizerLevel}%</span></div>
     </div>
     <div class="garden-care">
-      <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${g.waterLevel >= 100 ? '💧 Cheia ✓' : '💧 Regar'}</button>
-      <button class="btn-secondary" type="button" data-kind="f" ${g.canFeed ? '' : 'disabled'}>${g.fertilizerLevel >= 100 ? '🌿 Cheio ✓' : '🌿 Adubar'}</button>
+      <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${careButtonLabel('w', g.waterLevel)}</button>
+      <button class="btn-secondary" type="button" data-kind="f" ${g.canFeed ? '' : 'disabled'}>${careButtonLabel('f', g.fertilizerLevel)}</button>
     </div>`}
   `;
   d.querySelectorAll('button[data-kind]').forEach((b) => {

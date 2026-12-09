@@ -97,14 +97,24 @@ function plantById(id) {
 }
 
 // ---------- orquidário virtual (cuidados semanais) ----------
-// Regras do plano (Mestre, 2026-12-08):
+// Regras do plano (Mestre, 2026-12-08, com excesso em 2026-12-09):
 // - a planta precisa de água e adubo; sem cuidar por 1 semana ela murcha
 //   (aviso), sem cuidar por 4 semanas ela morre.
 // - regando e adubando 4 semanas seguidas, ela floresce no orquidário —
 //   aí a identificação (o nome) aparece no vaso.
 // - planta morta não volta: só jogando a fase de novo se ganha outro vaso.
+// - EXCESSO (Mestre, 2026-12-09): regar soma +10% de água por clique e
+//   adubar soma +20% de adubo por clique; o nível pode passar de 100%
+//   (até 200%). 101–149% fica amarelo; 150% ou mais fica vermelho e a
+//   planta fica quase morta (em risco). A planta MORRE com 200% de água
+//   ou adubo, ou com os DOIS em 150%. Cuidar demais é tão ruim quanto
+//   cuidar de menos — a drenagem continua igual (água 20%/dia, adubo
+//   10%/dia) e a falta (0%) continua murchando como antes.
 // O registro de cuidados (garden_log) guarda {t:'w'|'f', d:'AAAA-MM-DD'}.
-// Semana = bloco de 7 dias desde a época Unix (consistente nos dois lados).
+// Os níveis guardados (garden_water_level / garden_fertilizer_level) são
+// o nível no momento do último cuidado; o nível atual é esse valor menos
+// a drenagem desde então. Semana = bloco de 7 dias desde a época Unix
+// (consistente nos dois lados).
 function weekNum(d) {
   return Math.floor(new Date(d).getTime() / (7 * 24 * 3600 * 1000));
 }
@@ -138,28 +148,41 @@ function gardenState(player) {
   }
   const wateredToday = log.some((e) => e.t === 'w' && e.d === today);
   const fedToday = log.some((e) => e.t === 'f' && e.d === today);
-  // Barrinhas (Mestre, 2026-12-08): água cai 20% por dia, adubo 10% por
-  // dia, desde o último cuidado (ou desde que a planta entrou no
-  // orquidário). Alguma zerada = murcha; as duas zeradas = morta.
+  // Níveis (Mestre, 2026-12-09): o valor guardado é o nível no momento
+  // do último cuidado; ele cai com o tempo (água 20% por dia, adubo 10%
+  // por dia) e pode passar de 100% (até 200%) com os cliques de cuidado.
+  // Sem valor guardado (planta antiga), vale 100% no momento do plantio.
   const daysSince = (iso) => {
     if (!iso) return null;
     return Math.max(0, (Date.now() - new Date(iso).getTime()) / 86400000);
   };
   const plantAt = player.garden_plant_at || null;
-  const waterDays = daysSince(player.garden_watered_at || plantAt);
-  const feedDays = daysSince(player.garden_fed_at || plantAt);
-  const waterLevel = waterDays == null ? 100 : Math.max(0, Math.round(100 - 20 * waterDays));
-  const fertilizerLevel = feedDays == null ? 100 : Math.max(0, Math.round(100 - 10 * feedDays));
+  const levelNow = (stored, anchor, drain) => {
+    const base = stored == null ? 100 : stored;
+    const days = daysSince(anchor);
+    if (days == null) return base;
+    return Math.max(0, Math.round(base - drain * days));
+  };
+  const waterLevel = levelNow(player.garden_water_level, player.garden_watered_at || plantAt, 20);
+  const fertilizerLevel = levelNow(player.garden_fertilizer_level, player.garden_fed_at || plantAt, 10);
   const streak = gardenStreak(log);
   const base = { streak, waterLevel, fertilizerLevel, wateredToday, fedToday };
   if (player.garden_dead) {
-    return { ...base, state: 'dead', daysSinceCare: null, canWater: false, canFeed: false };
+    return { ...base, state: 'dead', deadCause: player.garden_dead_cause || 'lack', daysSinceCare: null, canWater: false, canFeed: false };
   }
-  if (waterLevel === 0 && fertilizerLevel === 0) {
-    return { ...base, state: 'dead', daysSinceCare: null, canWater: false, canFeed: false };
+  // Morte por excesso: 200% de água ou adubo, ou os DOIS em 150%.
+  const excessDead = waterLevel >= 200 || fertilizerLevel >= 200 || (waterLevel >= 150 && fertilizerLevel >= 150);
+  if (excessDead || (waterLevel === 0 && fertilizerLevel === 0)) {
+    return { ...base, state: 'dead', deadCause: excessDead ? 'excess' : 'lack', daysSinceCare: null, canWater: false, canFeed: false };
   }
-  const canWater = waterLevel < 100;
-  const canFeed = fertilizerLevel < 100;
+  // O botão só desliga no máximo (200%): regar/adubar com a barrinha
+  // cheia soma o incremento e pode passar de 100%.
+  const canWater = waterLevel < 200;
+  const canFeed = fertilizerLevel < 200;
+  // Quase morta por excesso: 150% ou mais em água ou adubo.
+  if (waterLevel >= 150 || fertilizerLevel >= 150) {
+    return { ...base, state: 'atrisk', daysSinceCare: null, canWater, canFeed };
+  }
   if (waterLevel === 0 || fertilizerLevel === 0) {
     return { ...base, state: 'wilted', daysSinceCare: null, canWater, canFeed };
   }
@@ -173,14 +196,16 @@ function gardenState(player) {
 }
 
 // Se a planta passou de 4 semanas sem cuidado, marca como morta no banco.
-// Se murchou ou morreu, a flor se perde (garden_flowered volta a 0) —
-// para florir de novo é preciso gabaritar ou cuidar 4 semanas seguidas.
+// Se murchou, quase morreu ou morreu, a flor se perde (garden_flowered
+// volta a 0) — para florir de novo é preciso gabaritar ou cuidar 4
+// semanas seguidas. A causa da morte fica guardada (falta ou excesso)
+// para a mensagem certa na tela.
 async function refreshGarden(player) {
   const g = gardenState(player);
   if (g && g.state === 'dead' && !player.garden_dead) {
-    await store.updatePlayer(player.id, { garden_dead: 1 });
+    await store.updatePlayer(player.id, { garden_dead: 1, garden_dead_cause: g.deadCause || 'lack' });
   }
-  if (g && (g.state === 'wilted' || g.state === 'dead') && player.garden_flowered) {
+  if (g && (g.state === 'wilted' || g.state === 'atrisk' || g.state === 'dead') && player.garden_flowered) {
     await store.updatePlayer(player.id, { garden_flowered: 0 });
   }
   return g;
@@ -527,15 +552,21 @@ async function handleApi(req, res, pathname) {
       mascot_plant_id: plant.id,
       garden_plant_at: new Date().toISOString(),
       garden_dead: 0,
+      garden_dead_cause: null,
       garden_watered_at: null,
       garden_fed_at: null,
+      garden_water_level: 100,
+      garden_fertilizer_level: 100,
       garden_log: '[]',
     });
     return sendJson(res, 200, { ok: true, mascotPlantId: plant.id });
   }
 
-  // Cuidar da planta do orquidário: regar ou adubar. Cada cuidado enche
-  // a barrinha correspondente (água ou adubo) até 100%.
+  // Cuidar da planta do orquidário: regar soma +10% de água e adubar
+  // soma +20% de adubo (Mestre, 2026-12-09). Cada clique soma o
+  // incremento e o nível pode passar de 100% (até 200%): 101–149% fica
+  // amarelo, 150% ou mais fica vermelho e a planta fica quase morta;
+  // 200% (ou os dois em 150%) mata a planta.
   if (req.method === 'POST' && (pathname === '/api/garden/water' || pathname === '/api/garden/feed')) {
     const kind = pathname.endsWith('/water') ? 'w' : 'f';
     if (!player.mascot_plant_id) {
@@ -545,9 +576,11 @@ async function handleApi(req, res, pathname) {
     if (g.state === 'dead') {
       return sendJson(res, 400, { error: 'A planta morreu. Jogue de novo para ganhar outra orquídea.' });
     }
-    if ((kind === 'w' && g.waterLevel >= 100) || (kind === 'f' && g.fertilizerLevel >= 100)) {
+    const level = kind === 'w' ? g.waterLevel : g.fertilizerLevel;
+    const inc = kind === 'w' ? 10 : 20;
+    if (level >= 200) {
       return sendJson(res, 400, {
-        error: kind === 'w' ? 'A água já está cheia!' : 'O adubo já está cheio!',
+        error: kind === 'w' ? 'A água já está no máximo (200%)!' : 'O adubo já está no máximo (200%)!',
       });
     }
     const today = new Date().toISOString().slice(0, 10);
@@ -559,12 +592,16 @@ async function handleApi(req, res, pathname) {
     }
     log.push({ t: kind, d: today });
     const now = new Date().toISOString();
+    const newLevel = Math.min(200, level + inc);
     const fields = { garden_log: JSON.stringify(log) };
-    if (kind === 'w') fields.garden_watered_at = now;
-    else fields.garden_fed_at = now;
+    if (kind === 'w') { fields.garden_watered_at = now; fields.garden_water_level = newLevel; }
+    else { fields.garden_fed_at = now; fields.garden_fertilizer_level = newLevel; }
     await store.updatePlayer(player.id, fields);
     const fresh = await store.getPlayerById(player.id);
-    return sendJson(res, 200, { ok: true, garden: gardenState(fresh) });
+    // A rega/adubo pode ter matado a planta por excesso: persiste a
+    // morte (e a perda da flor) na hora, não só na próxima abertura.
+    const g2 = await refreshGarden(fresh);
+    return sendJson(res, 200, { ok: true, garden: g2 });
   }
 
   // Começar (ou continuar) uma partida. Replay livre: pode jogar de
@@ -693,10 +730,13 @@ async function handleApi(req, res, pathname) {
       if (fresh.garden_dead) {
         await store.updatePlayer(player.id, {
           garden_dead: 0,
+          garden_dead_cause: null,
           garden_flowered: 0,
           garden_plant_at: new Date().toISOString(),
           garden_watered_at: null,
           garden_fed_at: null,
+          garden_water_level: 100,
+          garden_fertilizer_level: 100,
           garden_log: '[]',
         });
       }

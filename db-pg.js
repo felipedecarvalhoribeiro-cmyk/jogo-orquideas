@@ -52,6 +52,9 @@ function ensureInit() {
           garden_dead INTEGER NOT NULL DEFAULT 0,
           garden_log TEXT NOT NULL DEFAULT '[]',
           garden_flowered INTEGER NOT NULL DEFAULT 0,
+          garden_water_level INTEGER,
+          garden_fertilizer_level INTEGER,
+          garden_dead_cause TEXT,
           email TEXT,
           last_seen_rank INTEGER
         );
@@ -62,6 +65,9 @@ function ensureInit() {
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_dead INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_log TEXT NOT NULL DEFAULT '[]';
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_flowered INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_water_level INTEGER;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_fertilizer_level INTEGER;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_dead_cause TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS email TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS last_seen_rank INTEGER;
         -- Códigos de recuperação de senha (6 dígitos, 15 min, uso único).
