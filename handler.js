@@ -20,7 +20,6 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 
 const {
   PLANTS,
@@ -561,93 +560,6 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, { baseUrl: BASE_URL });
   }
 
-
-  // Manutenção pontual TEMPORÁRIA (2026-12-21, pedido do Felipão):
-  // manter o tempo dele e registrar gabarito na fase 2 (12/12 + 4/4,
-  // 4 cartas Coelogyne) na conta dele (id 9). Protegida por token de
-  // uso único (só o hash fica no código); remover logo após o ajuste.
-  if (pathname === '/api/maint/fase2-gabarito' && (req.method === 'GET' || req.method === 'POST')) {
-    const given = String(req.headers['x-maint-token'] || '');
-    const hash = crypto.createHash('sha256').update(given).digest('hex');
-    if (hash !== '038604c83580eb020a8ea57815815b2413072c119da77a2a47cb7c306420867d') return sendJson(res, 404, { error: 'not found' });
-    if (!store.pool) return sendJson(res, 500, { error: 'sem Postgres' });
-    const player = await store.getPlayerById(9);
-    if (!player || !/felipe de carvalho ribeiro cavallari/i.test(player.name || '')) {
-      return sendJson(res, 409, { error: 'conta 9 não confere', name: player && player.name });
-    }
-    const runsQ = await store.pool.query(
-      'SELECT id, phase, status, started_at, finished_at, correct_count, quiz_correct, pest_correct, elapsed_seconds, points, perfect, flowered FROM runs WHERE player_id = $1 ORDER BY id',
-      [player.id]
-    );
-    const view = async () => {
-      const fresh = await store.getPlayerById(player.id);
-      const runs = (await store.pool.query(
-        'SELECT id, phase, status, started_at, finished_at, correct_count, quiz_correct, pest_correct, elapsed_seconds, points, perfect, flowered FROM runs WHERE player_id = $1 ORDER BY id',
-        [player.id]
-      )).rows;
-      return {
-        player: publicPlayer(fresh),
-        completedChallenge: !!fresh.completed_challenge,
-        completedPhase2: !!fresh.completed_phase2,
-        bestCorrect: fresh.best_correct, bestCorrect2: fresh.best_correct2,
-        bestTime: fresh.best_time, bestPoints: fresh.best_points,
-        phase2Plant: fresh.phase2_plant_id,
-        garden2: {
-          flowered: fresh.garden2_flowered, resting: fresh.garden2_resting,
-          dead: fresh.garden2_dead, water: fresh.garden2_water_level,
-          fertilizer: fresh.garden2_fertilizer_level,
-          flowerProgress: fresh.garden2_flower_progress,
-        },
-        runs,
-        lastResult: await lastFinishedSummary(fresh),
-      };
-    };
-    if (req.method === 'GET') return sendJson(res, 200, { before: await view() });
-    const before = await view();
-    // Partida da fase 2 a gabaritar: ativa, senão a última da fase 2,
-    // senão cria uma com o tempo que ele já tem (best_time da fase 1).
-    let run = runsQ.rows.filter((r) => r.phase === 2 && r.status === 'active').pop()
-      || runsQ.rows.filter((r) => r.phase === 2).pop() || null;
-    const keptElapsed = run ? run.elapsed_seconds : (player.best_time || 0);
-    if (!run) run = await store.createRun(player.id, 2);
-    const steps = stepsForRun(run, player);
-    for (let i = 0; i < steps.length; i++) {
-      const item = stepByIndex(i, run, player);
-      const ci = presentedOptions(item, run.id, i).correctIndex;
-      await store.pool.query(
-        `INSERT INTO answers (run_id, step_index, option_index, correct)
-         VALUES ($1, $2, $3, 1)
-         ON CONFLICT (run_id, step_index)
-         DO UPDATE SET option_index = EXCLUDED.option_index, correct = 1`,
-        [run.id, i, ci]
-      );
-    }
-    const now = new Date().toISOString();
-    await store.updateRun(run.id, {
-      status: 'finished', finished_at: now,
-      correct_count: 12, quiz_correct: 12, pest_correct: 4,
-      elapsed_seconds: keptElapsed, points: 390, perfect: 1, flowered: 1,
-    });
-    const unlocked = JSON.parse(player.unlocked_cards || '[]');
-    for (const id of ['cristata', 'ochroleuca', 'intermedia', 'flaccida']) {
-      if (!unlocked.includes(id)) unlocked.push(id);
-    }
-    await store.updatePlayer(player.id, {
-      unlocked_cards: JSON.stringify(unlocked),
-      completed_phase2: 1, best_correct2: 12,
-      garden2_flowered: 1, garden2_resting: 0, garden2_dead: 0,
-      garden2_dead_cause: null,
-      garden2_water_level: 100, garden2_watered_at: now,
-      garden2_fertilizer_level: 100, garden2_fed_at: now,
-      garden2_flower_progress: 100, garden2_flower_at: now,
-    });
-    const after = await view();
-    return sendJson(res, 200, {
-      before, after, keptElapsed,
-      prize: !!(after.completedChallenge && after.completedPhase2),
-      prizeCode: after.player.prizeCode,
-    });
-  }
 
   // Cadastro. E-mail é opcional — só serve para recuperar a senha.
   if (req.method === 'POST' && pathname === '/api/auth/register') {
