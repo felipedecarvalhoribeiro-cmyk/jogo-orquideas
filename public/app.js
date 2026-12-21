@@ -15,6 +15,9 @@ let stepIndex = 0;
 let elapsed = 0;
 let timerId = null;
 let pickedMascot = null;
+let choiceMode = 'mascot'; // 'mascot' (fase 1) ou 'phase2'
+let playPhase = 1;
+let selectedGardenPhase = 1;
 let lastResult = null;
 
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -236,12 +239,14 @@ async function enterApp() {
   renderHome();
 }
 
-function renderMascotChoice() {
+function renderMascotChoice(mode2 = 'mascot') {
+  choiceMode = mode2;
   const grid = $('mascot-grid');
   grid.innerHTML = '';
   pickedMascot = null;
   $('mascot-confirm').disabled = true;
-  plants.forEach((p) => {
+  const list = plants.filter((p) => (p.phase || 1) === (choiceMode === 'phase2' ? 2 : 1));
+  list.forEach((p) => {
     const d = document.createElement('div');
     d.className = 'plant-card';
     d.innerHTML = `<img src="${p.photo}" alt="${p.name}"><div class="name">${p.name}</div>`;
@@ -259,8 +264,15 @@ function renderMascotChoice() {
 $('mascot-confirm').onclick = async () => {
   if (!pickedMascot) return;
   try {
-    await api('/api/mascot', { method: 'POST', body: JSON.stringify({ plantId: pickedMascot }) });
-    await enterApp();
+    if (choiceMode === 'phase2') {
+      await api('/api/phase2/plant', { method: 'POST', body: JSON.stringify({ plantId: pickedMascot }) });
+      await enterApp();
+      playPhase = 2;
+      startGame();
+    } else {
+      await api('/api/mascot', { method: 'POST', body: JSON.stringify({ plantId: pickedMascot }) });
+      await enterApp();
+    }
   } catch (ex) { alert(ex.message); }
 };
 
@@ -367,10 +379,11 @@ function renderGarden(g) {
   }
 }
 
-async function gardenCare(kind) {
+async function gardenCare(kind, phase = 1) {
   try {
-    const data = await api(kind === 'w' ? '/api/garden/water' : '/api/garden/feed', { method: 'POST' });
-    me.garden = data.garden;
+    const base = phase === 2 ? '/api/garden2' : '/api/garden';
+    const data = await api(base + (kind === 'w' ? '/water' : '/feed'), { method: 'POST' });
+    if (phase === 2) me.garden2 = data.garden; else me.garden = data.garden;
     // Animação de regar/adubar: gotas de água ou grânulos de adubo
     // caindo em cima da planta por ~1s, e só depois a barrinha enche.
     // A lógica de rega/adubo não muda — só o visual.
@@ -459,15 +472,19 @@ function renderGardenView() {
     row.className = 'bench-shelf';
     for (let slot = 0; slot < 3; slot++) {
       const n = shelf * 3 + slot;
-      if (n === 0) {
+      const potPlant = n === 0 ? plant : n === 1 && me.player.phase2PlantId ? plantById(me.player.phase2PlantId) : null;
+      const potGarden = n === 0 ? g : me.garden2;
+      const potStage = n === 0 ? me.stage : me.stage2;
+      if (potPlant && potGarden) {
         const d = document.createElement('div');
         d.className = 'bench-slot bench-pot';
         d.setAttribute('role', 'button');
         d.setAttribute('tabindex', '0');
         d.setAttribute('aria-label', 'Ver detalhes da planta');
-        d.innerHTML = gardenPotImg(plant, me.stage, g);
-        d.onclick = () => openPlantDetail();
-        d.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openPlantDetail(); } };
+        d.innerHTML = gardenPotImg(potPlant, potStage, potGarden);
+        const ph = n + 1;
+        d.onclick = () => openPlantDetail(ph);
+        d.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openPlantDetail(ph); } };
         row.appendChild(d);
       } else {
         // Lugar vazio (Mestre, 2026-12-09): só um espaço vazio na
@@ -495,7 +512,8 @@ function renderGardenView() {
 // A bancada é limpa (só o vaso); os dados e os cuidados ficam aqui: nome,
 // estágio, estado, barrinhas e botões de regar/adubar. A identificação
 // só aparece quando a planta floresce no orquidário, como na tela inicial.
-function openPlantDetail() {
+function openPlantDetail(phase = 1) {
+  selectedGardenPhase = phase;
   renderPlantDetail();
   $('plant-modal').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -506,15 +524,17 @@ function closePlantDetail() {
 }
 function renderPlantDetail() {
   const p = me.player;
-  const plant = plantById(p.mascotPlantId);
-  const g = me.garden;
+  const plant = plantById(selectedGardenPhase === 2 ? p.phase2PlantId : p.mascotPlantId);
+  const g = selectedGardenPhase === 2 ? me.garden2 : me.garden;
+  const stage = selectedGardenPhase === 2 ? me.stage2 : me.stage;
+  const stageName = selectedGardenPhase === 2 ? me.stage2Name : me.stageName;
   if (!plant || !g) return;
   const label = g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
   const dead = g.state === 'dead';
   const body = $('plant-modal-body');
   body.innerHTML = `
     <div class="mascot-box">${gardenPlantHTML(plant, me.stage, g)}</div>
-    <div class="stage-name" style="text-align:center">${me.stageName} — ${escapeHtml(label)}</div>
+    <div class="stage-name" style="text-align:center">${stageName} — ${escapeHtml(label)}</div>
     <p style="text-align:center;margin:6px 0">${escapeHtml(gardenStatusText(g))}</p>
     ${dead ? '<p class="garden-dead">Jogue novamente para ganhar outra orquídea</p>' : `
     <div class="garden-bars">
@@ -528,7 +548,7 @@ function renderPlantDetail() {
     <button class="btn-primary" type="button" id="plant-modal-ok" style="width:100%;margin-top:10px">Fechar</button>
   `;
   body.querySelectorAll('button[data-kind]').forEach((b) => {
-    b.onclick = () => gardenCare(b.getAttribute('data-kind'));
+    b.onclick = () => gardenCare(b.getAttribute('data-kind'), selectedGardenPhase);
   });
   $('plant-modal-ok').onclick = closePlantDetail;
 }
@@ -542,9 +562,10 @@ function renderHome() {
   const label = g && g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
   $('home-stage').textContent = `Seu orquidário: ${me.stageName} — ${label}`;
   renderGarden(g);
-  const unlocked = p.unlockedCards.length;
+  const unlocked = plants.filter((pl) => (pl.phase || 1) === 1 && p.unlockedCards.includes(pl.id)).length;
+  const unlocked2 = plants.filter((pl) => pl.phase === 2 && p.unlockedCards.includes(pl.id)).length;
   $('home-progress').style.width = `${(unlocked / 5) * 100}%`;
-  $('home-cards-count').textContent = `${unlocked} de 5 cartas desbloqueadas`;
+  $('home-cards-count').textContent = `Fase 1: ${unlocked} de 5 cartas · Fase 2: ${unlocked2} de 4 cartas`;
   // Posição no ranking na tela inicial (ou o convite para entrar nele).
   const rk = me.ranking;
   $('home-rank').textContent = rk
@@ -568,7 +589,10 @@ function renderHome() {
     ? 'Concluída! Você venceu a Fase 1 🎉'
     : `Você está aqui — ${unlocked} de 5 cartas`;
   renderMap(p, unlocked);
-  $('btn-play').textContent = me.activeRun ? '▶ Continuar jogando' : '▶ Jogar';
+  $('btn-play').textContent = me.activeRun && me.activeRun.phase === 1 ? '▶ Continuar Fase 1' : '▶ Jogar Fase 1 · Cattleyas';
+  $('btn-play2').textContent = me.activeRun && me.activeRun.phase === 2 ? '▶ Continuar Fase 2'
+    : me.phase2 && !me.phase2.available ? '🔒 Fase 2 · Coelogyne (complete a Fase 1)'
+    : '▶ Jogar Fase 2 · Coelogyne';
 
   show('screen-home');
 }
@@ -599,10 +623,16 @@ $('btn-rewards').onclick = () => renderRewards();
 $('btn-rewards-back').onclick = () => renderHome();
 
 $('btn-play').onclick = () => {
-  // Partida em andamento: continua direto. Partida nova: mostra as
-  // instruções primeiro.
+  playPhase = 1;
   if (me.activeRun) startGame();
   else show('screen-howto');
+};
+$('btn-play2').onclick = () => {
+  playPhase = 2;
+  if (me.activeRun && me.activeRun.phase === 2) return startGame();
+  if (!me.phase2 || !me.phase2.available) { alert('Complete as 5 cartas da Fase 1 para abrir a Fase 2.'); return; }
+  if (!me.phase2.plantId) return renderMascotChoice('phase2');
+  show('screen-howto');
 };
 $('btn-overtake-ok').onclick = () => { $('home-overtake').style.display = 'none'; };
 
@@ -703,14 +733,16 @@ function renderMap(p, unlocked) {
       <div class="path-sub">${done ? 'Concluída! 🎉' : `${unlocked} de 5 cartas`}</div>
     </div>
   </div>`;
-  // Parada 2: a próxima espécie (Fase 2, mistério)
-  html += `<div class="path-stop node-2 locked">
+  // Parada 2: Coelogyne (Fase 2)
+  const unlocked2 = plants.filter((pl) => pl.phase === 2 && p.unlockedCards.includes(pl.id)).length;
+  const done2 = !!p.completedPhase2;
+  html += `<div class="path-stop node-2${done || unlocked >= 5 ? '' : ' locked'}">
     <div class="path-stop-inner">
-      <img class="trail-cluster-img" src="/assets/trilha-misterio.png" alt="Orquídeas da Fase 2">
-      ${done ? '<div class="path-here">📍 Você está aqui</div>' : ''}
-      <div class="path-node locked fase2"><span class="big-q">?</span></div>
-      <div class="path-label">Fase 2 · Mistério</div>
-      <div class="path-sub">Outra espécie, em breve</div>
+      <img class="trail-cluster-img" src="/assets/trilha-misterio.png" alt="Coelogyne da Fase 2">
+      ${done && !done2 ? '<div class="path-here">📍 Você está aqui</div>' : ''}
+      <div class="path-node fase2"><span class="big-q">${done2 ? '✅' : '🌿'}</span></div>
+      <div class="path-label">Fase 2 · Coelogyne</div>
+      <div class="path-sub">${done2 ? 'Concluída! 🎉' : `${unlocked2} de 4 cartas`}</div>
     </div>
   </div>`;
   $('map-path').innerHTML = html;
@@ -724,7 +756,7 @@ $('btn-result-home').onclick = () => enterApp();
 
 $('btn-replay').onclick = async () => {
   try {
-    await api('/api/run/start', { method: 'POST' });
+    await api('/api/run/start', { method: 'POST', body: JSON.stringify({ phase: playPhase }) });
     await loadRun();
   } catch (ex) { alert(ex.message); }
 };
@@ -742,7 +774,7 @@ async function renderRanking(from) {
         <div class="rank-row ${data.myRank === r.rank ? 'me' : ''}">
           <span class="pos">${r.rank}º</span>
           <span class="who">${escapeHtml(r.name)}</span>
-          <span class="pts">${r.correct}/20 · ${fmtTime(r.time)} · ${r.points} pts</span>
+          <span class="pts">${r.correct}/15 perguntas · ${fmtTime(r.time)} · ${r.points} pts</span>
         </div>`).join('');
     }
     lastResult = from === 'screen-result';
@@ -757,7 +789,7 @@ function escapeHtml(s) {
 // ---------- jogo ----------
 async function startGame() {
   try {
-    await api('/api/run/start', { method: 'POST' });
+    await api('/api/run/start', { method: 'POST', body: JSON.stringify({ phase: playPhase }) });
     await loadRun();
   } catch (ex) {
     alert(ex.message);
@@ -880,10 +912,15 @@ function showResult(fin) {
   stopTimer();
   lastResult = true;
   $('result-title').textContent = fin.perfect ? 'Você venceu! 🎉' : 'Fim da partida';
-  $('result-score').textContent = `Você acertou ${fin.correctCount} de ${fin.totalSteps} e fez ${fin.points} pontos.`;
+  playPhase = fin.phase || playPhase;
+  $('result-score').textContent = fin.totalQuiz
+    ? `Você acertou ${fin.quizCorrect} de ${fin.totalQuiz} perguntas e resolveu ${fin.pestCorrect} de ${fin.totalPests} pragas — ${fin.points} pontos.`
+    : `Você acertou ${fin.correctCount} de ${fin.totalSteps} e fez ${fin.points} pontos.`;
   $('result-time').textContent = `Tempo: ${fmtTime(fin.elapsedSeconds)}`;
-  if (fin.flowered) {
-    $('result-flower').textContent = '🌸 Parabéns! Sua orquídea floresceu no orquidário! Regue e adube para ela continuar com flor!';
+  if (fin.prize) {
+    $('result-flower').textContent = `🎉 Você gabaritou as duas fases e ganhou o cupom de 15%! Use o código ${fin.prizeCode || 'DESAFIO15'} na loja Mais Orquídeas.`;
+  } else if (fin.flowered) {
+    $('result-flower').textContent = '🌸 Parabéns! Sua orquídea floresceu no orquidário! Gabarite a outra fase também para ganhar o cupom de 15%.';
   } else {
     $('result-flower').textContent = 'Sua orquídea ainda não floresceu. Jogue de novo para tentar o gabarito!';
   }

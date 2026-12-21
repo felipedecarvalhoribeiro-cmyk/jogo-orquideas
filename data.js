@@ -260,6 +260,8 @@ const PESTS = [
 
 // Sequência de 20 passos: bloco de 3 perguntas, ataque de praga, e assim por
 // diante; o fungo é o ataque final, depois do último bloco, antes de florescer.
+// REGRA (Felipão, 2026-12-21): 3 acertos de CULTIVO = 1 carta; o ataque de
+// praga vem depois do bloco e NÃO conta nos 3 da próxima carta.
 const STEPS = [];
 for (let block = 1; block <= 5; block++) {
   for (const q of QUESTIONS.filter((x) => x.block === block)) {
@@ -268,6 +270,137 @@ for (let block = 1; block <= 5; block++) {
   const pest = PESTS.find((p) => p.afterBlock === block);
   STEPS.push({ kind: 'pest', ref: pest.id });
 }
+
+// ---------- Fase 2: Coelogyne (Felipão, 2026-12-21) ----------
+// 4 espécies, jogador escolhe uma para começar (ela é a 1ª carta e o vaso
+// novo do orquidário). Mesma estrutura da fase 1: 3 acertos de cultivo =
+// 1 carta, ataque de praga depois de cada bloco sem contar nos 3.
+// Coelogyne: 2x mais água que Cattleya, semiterrestre (vaso marrom),
+// floração pendente (cascata). Artes reais ainda NÃO existem: os caminhos
+// abaixo são placeholders SVG claramente marcados (7 por espécie: semente,
+// mudinha, adulta, botão, flor, murcha, morta; a carta usa a arte da flor
+// até a arte da carta ser criada).
+function coelogynePlant(id, name, short, flowerColor, lipColor) {
+  const base = `/assets/coelogyne-${id}`;
+  return {
+    id, name, short, phase: 2, waterFactor: 2, pot: 'marrom', placeholderArt: true,
+    photo: `${base}-flor.svg`, flowerColor, lipColor,
+    stages: [`${base}-semente.svg`, `${base}-mudinha.svg`, `${base}-adulta.svg`, `${base}-botao.svg`, `${base}-flor.svg`],
+    wilted: `${base}-murcha.svg`, dead: `${base}-morta.svg`,
+  };
+}
+const COELOGYNE_PLANTS = [
+  coelogynePlant('cristata', 'Coelogyne cristata', 'Cristata', '#ffffff', '#f2c230'),
+  coelogynePlant('ochroleuca', 'Coelogyne cristata ochroleuca', 'Ochroleuca', '#fff8e1', '#e8a33d'),
+  coelogynePlant('intermedia', 'Coelogyne intermedia', 'Intermedia', '#ffffff', '#d98a2b'),
+  coelogynePlant('flaccida', 'Coelogyne flaccida', 'Flaccida', '#fff3d6', '#8a5a2b'),
+];
+const PHASE2_ORDER = COELOGYNE_PLANTS.map((x) => x.id);
+
+// 12 perguntas de cultivo de Coelogyne (3 por espécie). Fatos conferidos
+// em fontes de cultivo em 2026-12-21: floração pendente em cascata,
+// repouso frio/seco no inverno (cristata/flaccida), substrato drenante
+// com retenção (casca fina + esfagno/fibra), vaso largo e raso para o
+// rizoma horizontal, umidade alta com ventilação, adubo diluído no
+// crescimento e pausa no repouso, divisão só quando necessária.
+const PHASE2_QUESTIONS = [
+  { id: 'c1', block: 1, plantId: 'cristata',
+    question: 'Comparada com a Cattleya, quanta água a Coelogyne quer no crescimento?',
+    options: ['Metade da água, ela gosta de secar bem', 'O dobro de água, substrato levemente úmido', 'A mesma coisa, rega igualzinha', 'Quase nada, só borrifar de vez em quando'],
+    correct: 1,
+    explanation: 'Coelogyne bebe o dobro da Cattleya: no crescimento o substrato fica levemente úmido, sem encharcar.' },
+  { id: 'c2', block: 1, plantId: 'cristata',
+    question: 'Qual substrato combina com a Coelogyne semiterrestre?',
+    options: ['Terra comum bem compactada', 'Areia pura, sem mistura', 'Casca fina com esfagno ou fibra, drenante mas que segura umidade', 'Só carvão grosso, secando na hora'],
+    correct: 2,
+    explanation: 'Ela é semiterrestre: substrato que drena, mas segura um pouco de umidade — casca fina com esfagno ou fibra de coco.' },
+  { id: 'c3', block: 1, plantId: 'cristata',
+    question: 'A cristata vegeta, mas não floresce. O que costuma faltar?',
+    options: ['Repouso de inverno fresco, com rega bem reduzida', 'Mais adubo forte no inverno', 'Sol forte o dia todo no verão', 'Rega diária o ano inteiro, sem pausa'],
+    correct: 0,
+    explanation: 'A cristata é de montanha fria: sem inverno fresco e seco, com rega reduzida, o botão não se forma.' },
+  { id: 'c4', block: 2, plantId: 'ochroleuca',
+    question: 'Como nasce a floração da Coelogyne?',
+    options: ['Haste ereta para cima, igual Cattleya', 'Direto da folha, sem haste', 'Cacho pendente, caindo em cascata', 'Enterrada no substrato, escondida'],
+    correct: 2,
+    explanation: 'A floração da Coelogyne é pendente: o cacho cai em cascata, por isso ela pede altura livre embaixo do vaso.' },
+  { id: 'c5', block: 2, plantId: 'ochroleuca',
+    question: 'Qual luz a Coelogyne prefere?',
+    options: ['Sol forte do meio-dia, sem sombra', 'Escuro total, longe da janela', 'Luz clara indireta, sem sol forte direto', 'Só lâmpada, sem luz natural'],
+    correct: 2,
+    explanation: 'Muita claridade, mas sol forte direto queima a folha fina da Coelogyne.' },
+  { id: 'c6', block: 2, plantId: 'ochroleuca',
+    question: 'Quando dividir a touceira de Coelogyne?',
+    options: ['Todo ano, para render muda', 'Só quando necessário, com vários pseudobulbos por muda', 'No meio da floração, com cacho aberto', 'Nunca olhar o vaso, deixar apertar até quebrar'],
+    correct: 1,
+    explanation: 'Coelogyne não gosta de ser mexida: divide só quando precisa, com pelo menos 4 pseudobulbos por muda, depois da floração.' },
+  { id: 'c7', block: 3, plantId: 'intermedia',
+    question: 'Qual umidade do ar ajuda a Coelogyne?',
+    options: ['Ar bem seco, sem umidade', 'Umidade alta, com boa ventilação', '100% molhada, sem vento nenhum', 'Tanto faz, umidade não importa'],
+    correct: 1,
+    explanation: 'Umidade alta com ar circulando: sem ventilação, umidade demais traz fungo.' },
+  { id: 'c8', block: 3, plantId: 'intermedia',
+    question: 'Qual vaso combina com o crescimento da Coelogyne?',
+    options: ['Vaso alto e estreito, bem apertado', 'Vaso largo e raso, com espaço para o rizoma andar', 'Sem vaso, direto na terra do jardim', 'Vaso sem furo, para segurar a água'],
+    correct: 1,
+    explanation: 'O rizoma anda na horizontal: vaso largo e raso (ou cesta) dá espaço e ainda deixa o cacho pendente cair livre.' },
+  { id: 'c9', block: 3, plantId: 'intermedia',
+    question: 'Como adubar a Coelogyne?',
+    options: ['Adubo forte toda semana, o ano todo', 'Adubo diluído no crescimento e pausa no repouso', 'Só adubar quando estiver florida', 'Nunca adubar, ela se vira sozinha'],
+    correct: 1,
+    explanation: 'Adubo fraco e diluído na primavera/verão; no repouso de inverno, pausa total.' },
+  { id: 'c10', block: 4, plantId: 'flaccida',
+    question: 'De onde sai o cacho da flaccida?',
+    options: ['Da ponta da folha mais velha', 'Da base do pseudobulbo maduro, pendente', 'Da raiz aérea, fora do vaso', 'Do meio do pseudobulbo, furando ele'],
+    correct: 1,
+    explanation: 'O cacho sai da base do pseudobulbo maduro e pende para baixo, com perfume forte.' },
+  { id: 'c11', block: 4, plantId: 'flaccida',
+    question: 'Como fica a rega da flaccida ao longo do ano?',
+    options: ['Generosa no crescimento e reduzida no inverno', 'Igual o ano todo, sem mudar nada', 'Só no inverno, seca no verão', 'Uma vez por mês, mesmo no calor'],
+    correct: 0,
+    explanation: 'No crescimento ela bebe bem (o dobro da Cattleya); no inverno a rega cai bastante, no repouso.' },
+  { id: 'c12', block: 4, plantId: 'flaccida',
+    question: 'No repouso, até onde pode reduzir a água?',
+    options: ['Até o pseudobulbo murchar bem', 'Zero água por meses, sem olhar', 'Só o suficiente para o pseudobulbo não murchar', 'Manter encharcada, igual ao verão'],
+    correct: 2,
+    explanation: 'Repouso não é abandono: pouca água, só para o pseudobulbo — a reserva da planta — não murchar.' },
+];
+
+// Ataques da fase 2: mesmas pragas/sintomas da fase 1 (nome só na
+// explicação), um depois de cada bloco, sem contar nos 3 da carta.
+const PHASE2_PESTS = [PESTS[0], PESTS[1], PESTS[2], PESTS[4]].map((p, i) => ({
+  ...p, id: `cp${i + 1}`, afterBlock: i + 1,
+}));
+
+const ALL_PLANTS = [...PLANTS, ...COELOGYNE_PLANTS];
+
+// Passos de uma fase. Fase 2: o bloco da espécie escolhida vem primeiro
+// (a 1ª carta é ela), os outros na ordem fixa. Cada bloco: 3 perguntas
+// de cultivo + 1 ataque de praga (que não conta para a carta).
+function buildSteps(phase, firstPlantId) {
+  if (phase !== 2) return STEPS;
+  const order = [firstPlantId, ...PHASE2_ORDER.filter((id) => id !== firstPlantId)]
+    .filter((id) => PHASE2_ORDER.includes(id));
+  const steps = [];
+  order.forEach((plantId, idx) => {
+    for (const q of PHASE2_QUESTIONS.filter((x) => x.plantId === plantId)) {
+      steps.push({ kind: 'quiz', ref: q.id });
+    }
+    steps.push({ kind: 'pest', ref: PHASE2_PESTS[idx].id });
+  });
+  return steps;
+}
+
+function unlockOrderFor(phase, firstPlantId) {
+  if (phase !== 2) return UNLOCK_ORDER;
+  return [firstPlantId, ...PHASE2_ORDER.filter((id) => id !== firstPlantId)]
+    .filter((id) => PHASE2_ORDER.includes(id));
+}
+
+const PHASES = {
+  1: { id: 1, name: 'Cattleyas', plants: PLANTS, questions: QUESTIONS, pests: PESTS },
+  2: { id: 2, name: 'Coelogyne', plants: COELOGYNE_PLANTS, questions: PHASE2_QUESTIONS, pests: PHASE2_PESTS },
+};
 
 // Embaralhamento POR PARTIDA: a ordem das alternativas de cada passo é
 // sorteada a partir do id da partida + índice do passo. É determinístico —
@@ -306,6 +439,8 @@ function presentedOptions(item, runId, stepIndex) {
   };
 }
 
+const COUPON_CODE = 'DESAFIO15'; // 15%, só gabaritando as duas fases
+
 const POINTS = {
   correct: 10,
   unlock: 20,
@@ -318,6 +453,15 @@ const STAGE_NAMES = ['Semente', 'Mudinha', 'Planta adulta', 'Botão', 'Flor'];
 module.exports = {
   STORE_WHATSAPP_CHANNEL,
   PLANTS,
+  COELOGYNE_PLANTS,
+  ALL_PLANTS,
+  PHASES,
+  PHASE2_ORDER,
+  PHASE2_QUESTIONS,
+  PHASE2_PESTS,
+  COUPON_CODE,
+  buildSteps,
+  unlockOrderFor,
   UNLOCK_ORDER,
   QUESTIONS,
   PESTS,

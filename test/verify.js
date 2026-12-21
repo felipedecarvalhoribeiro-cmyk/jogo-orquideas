@@ -1,6 +1,6 @@
 // Verificação de ponta a ponta da versão pública do Desafio Mais Orquídeas.
 // Sobe o servidor num banco temporário, cadastra jogadoras de teste, joga
-// uma partida perfeita (20/20), confere cartas, mascote, pontos, ranking,
+// uma partida perfeita (15 perguntas + 5 pragas), confere cartas, mascote, pontos, ranking,
 // regra de replay e o texto de indicar amigos. Não toca no banco real.
 // Rodar: node test/verify.js
 'use strict';
@@ -153,11 +153,11 @@ async function waitReady() {
     check('água cai 20% por dia (3 dias = 40%)', me1.json && me1.json.garden && me1.json.garden.waterLevel === 40 && me1.json.garden.canWater === true, JSON.stringify(me1.json && me1.json.garden));
     const water = await req('POST', '/api/garden/water', {}, tokenA);
     check('regar soma +10% de água (40% → 50%)', water.status === 200 && water.json.garden && water.json.garden.waterLevel === 50 && water.json.garden.canWater === true, JSON.stringify(water.json));
-    const water2 = await req('POST', '/api/garden/water', {}, tokenA);
-    check('regar de novo soma mais 10% (50% → 60%)', water2.status === 200 && water2.json.garden && water2.json.garden.waterLevel === 60, JSON.stringify(water2.json));
+    const waterP2 = await req('POST', '/api/garden/water', {}, tokenA);
+    check('regar de novo soma mais 10% (50% → 60%)', waterP2.status === 200 && waterP2.json.garden && waterP2.json.garden.waterLevel === 60, JSON.stringify(waterP2.json));
     setGarden('UPDATE players SET garden_fed_at = ? WHERE id = ?', [daysAgo(5), regA.json.player.id]);
-    const me2 = await req('GET', '/api/me', null, tokenA);
-    check('adubo cai 10% por dia (5 dias = 50%)', me2.json && me2.json.garden && me2.json.garden.fertilizerLevel === 50 && me2.json.garden.canFeed === true, JSON.stringify(me2.json && me2.json.garden));
+    const meP2 = await req('GET', '/api/me', null, tokenA);
+    check('adubo cai 10% por dia (5 dias = 50%)', meP2.json && meP2.json.garden && meP2.json.garden.fertilizerLevel === 50 && meP2.json.garden.canFeed === true, JSON.stringify(meP2.json && meP2.json.garden));
     const feed = await req('POST', '/api/garden/feed', {}, tokenA);
     check('adubar soma +20% de adubo (50% → 70%)', feed.status === 200 && feed.json.garden && feed.json.garden.fertilizerLevel === 70 && feed.json.garden.canFeed === true, JSON.stringify(feed.json));
     setGarden('UPDATE players SET garden_watered_at = ?, garden_fed_at = ? WHERE id = ?', [daysAgo(6), new Date().toISOString(), regA.json.player.id]);
@@ -177,7 +177,7 @@ async function waitReady() {
     const deadImg = await req('GET', '/assets/helen-morta.png');
     check('foto da planta morta da Helen (200)', deadImg.status === 200);
 
-    console.log('== Partida perfeita (20/20) ==');
+    console.log('== Partida perfeita (15 perguntas + 5 pragas) ==');
     const start = await req('POST', '/api/run/start', {}, tokenA);
     check('partida iniciada', start.status === 200 && start.json.stepIndex === 0, JSON.stringify(start.json));
 
@@ -217,21 +217,21 @@ async function waitReady() {
       if (i === 0) check('primeira resposta certa (+10)', last.json.correct === true && last.json.points === 10, JSON.stringify(last.json));
     }
     check('5 cartas desbloqueadas na ordem', JSON.stringify(seenUnlocks) === JSON.stringify(expectedUnlocks), JSON.stringify(seenUnlocks));
-    check('alerta de nível: sobe de estágio aos 3, 6 e 9 acertos (mudinha, adulta, botão)', JSON.stringify(stageUps) === JSON.stringify([[2, 2], [5, 3], [8, 4]]), JSON.stringify(stageUps));
+    check('alerta de nível: sobe aos 3, 6 e 9 acertos DE CULTIVO (praga não conta)', JSON.stringify(stageUps) === JSON.stringify([[2, 2], [6, 3], [10, 4]]), JSON.stringify(stageUps));
     check('partida perfeita finalizada', last.json.finished && last.json.finished.perfect === true, JSON.stringify(last.json.finished));
     check('mascote floresceu', last.json.finished && last.json.finished.flowered === true);
     check('pontuação do gabarito = 450', last.json.finished && last.json.finished.points === 450, `pontos=${last.json.finished && last.json.finished.points}`);
-    check('20/20 acertos', last.json.finished && last.json.finished.correctCount === 20);
+    check('gabarito: 15/15 perguntas e 5/5 pragas', last.json.finished && last.json.finished.quizCorrect === 15 && last.json.finished.pestCorrect === 5);
 
     console.log('== Perfil, ranking e replay ==');
     const me = await req('GET', '/api/me', null, tokenA);
     check('mascote no estágio 5 (Flor)', me.json && me.json.stage === 5, JSON.stringify(me.json && me.json.stage));
     check('gabarito floresce a planta no orquidário', me.json && me.json.garden && me.json.garden.state === 'flowered', JSON.stringify(me.json && me.json.garden));
     check('desafio marcado como concluído', me.json && me.json.player.completedChallenge === true);
-    check('5 cartas na coleção', me.json && me.json.player.unlockedCards.length === 5);
+    check('5 cartas da fase 1 na coleção', me.json && me.json.player.unlockedCards.length === 5);
 
     const ranking = await req('GET', '/api/ranking');
-    check('ranking mostra a jogadora em 1º', ranking.json && ranking.json.ranking.length === 1 && ranking.json.ranking[0].correct === 20 && ranking.json.ranking[0].name === 'Maria Aparecida Teste', JSON.stringify(ranking.json));
+    check('ranking mostra a jogadora em 1º', ranking.json && ranking.json.ranking.length === 1 && ranking.json.ranking[0].correct === 15 && ranking.json.ranking[0].name === 'Maria Aparecida Teste', JSON.stringify(ranking.json));
 
     const replay = await req('POST', '/api/run/start', {}, tokenA);
     check('quem gabaritou pode jogar de novo (replay livre)', replay.status === 200, JSON.stringify(replay.json));
@@ -242,10 +242,10 @@ async function waitReady() {
     const orderDiffers = runState.json.steps.some((s, i) => JSON.stringify(s.options) !== JSON.stringify(replayState.json.steps[i].options));
     check('alternativas embaralhadas de novo a cada partida', orderDiffers);
     const ranking2 = await req('GET', '/api/ranking');
-    check('ranking continua com 1 linha por jogador (melhor partida)', ranking2.json && ranking2.json.ranking.length === 1 && ranking2.json.ranking[0].correct === 20 && ranking2.json.ranking[0].points === 450, JSON.stringify(ranking2.json && ranking2.json.ranking));
+    check('ranking continua com 1 linha por jogador (melhor partida)', ranking2.json && ranking2.json.ranking.length === 1 && ranking2.json.ranking[0].correct === 15 && ranking2.json.ranking[0].points === 450, JSON.stringify(ranking2.json && ranking2.json.ranking));
 
-    console.log('== Cupom só no primeiro gabarito ==');
-    check('primeiro gabarito ganhou o cupom (prize)', last.json.finished && last.json.finished.prize === true, JSON.stringify(last.json.finished));
+    console.log('== Cupom só gabaritando as duas fases ==');
+    check('gabarito só da fase 1 NÃO ganha cupom ainda', last.json.finished && last.json.finished.prize === false, JSON.stringify(last.json.finished));
     let last2 = null;
     const runIdReplay = replay.json.runId;
     for (let i = 0; i < DATA.STEPS.length; i++) {
@@ -265,7 +265,7 @@ async function waitReady() {
     // (87s) e vale 450 pts como o primeiro — os bônus de carta (+20) e de
     // completar (+50) valem em toda partida, para os pontos dependerem só
     // do desempenho e um gabarito não valer menos que um 19/20.
-    check('ranking por pontos: melhor partida (20/20 em 63s, 450 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 20 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 450, JSON.stringify(ranking3.json && ranking3.json.ranking));
+    check('ranking por pontos: melhor partida (15/15 em 63s, 450 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 15 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 450, JSON.stringify(ranking3.json && ranking3.json.ranking));
 
     console.log('== Orquidário: planta morre sem cuidado, e volta jogando ==');
     // A flor do gabarito se perde se a planta murchar: regar de novo não
@@ -322,8 +322,8 @@ async function waitReady() {
       lastB = await req('POST', '/api/run/answer', { optionIndex: oi, elapsedSeconds: 10 + i }, tokenB);
       if (lastB.status !== 200) { check(`partida B resposta ${i + 1}`, false, JSON.stringify(lastB.json)); break; }
     }
-    // 17 acertos: 170 + 5 cartas x 20 + 50 de completar = 320 pts.
-    check('partida B terminada (17/20, 320 pts)', lastB.json.finished && lastB.json.finished.correctCount === 17 && lastB.json.finished.points === 320, JSON.stringify(lastB.json.finished));
+    // 13 perguntas + 4 pragas: 170 + 4 cartas x 20 = 250 pts (praga não conta p/ carta).
+    check('partida B terminada (13/15 perguntas, 4/5 pragas, 250 pts)', lastB.json.finished && lastB.json.finished.quizCorrect === 13 && lastB.json.finished.pestCorrect === 4 && lastB.json.finished.points === 250, JSON.stringify(lastB.json.finished));
     const wrongB = lastB.json.finished && lastB.json.finished.wrongAnswers;
     check('resultado traz as 3 erradas', Array.isArray(wrongB) && wrongB.length === 3, JSON.stringify(wrongB));
     const q1 = DATA.QUESTIONS[0];
@@ -334,14 +334,14 @@ async function waitReady() {
     check('errada 2: ataque mostra só o sintoma, explicação revela a praga', wrongB && wrongB[1].kind === 'pest' && wrongB[1].question === p1.question && wrongB[1].explanation === p1.explanation, JSON.stringify(wrongB && wrongB[1]));
     check('errada 3: pergunta 10', wrongB && wrongB[2].question === q10.question, JSON.stringify(wrongB && wrongB[2]));
     const meB = await req('GET', '/api/me', null, tokenB);
-    check('depois de atualizar, /api/me traz o último resultado com as erradas', meB.json && meB.json.lastResult && meB.json.lastResult.correctCount === 17 && meB.json.lastResult.points === 320 && Array.isArray(meB.json.lastResult.wrongAnswers) && meB.json.lastResult.wrongAnswers.length === 3, JSON.stringify(meB.json && meB.json.lastResult));
+    check('depois de atualizar, /api/me traz o último resultado com as erradas', meB.json && meB.json.lastResult && meB.json.lastResult.correctCount === 13 && meB.json.lastResult.points === 250 && Array.isArray(meB.json.lastResult.wrongAnswers) && meB.json.lastResult.wrongAnswers.length === 3, JSON.stringify(meB.json && meB.json.lastResult));
 
     console.log('== Posição no ranking na tela inicial ==');
     const meA = await req('GET', '/api/me', null, tokenA);
     // A melhor partida da A é a terceira (gabarito em 39s, na seção do
     // orquidário); o ranking é por pontos e, empatando, pelo menor tempo.
     check('jogadora A: 1º lugar, 450 pts em 0:39', meA.json && meA.json.ranking && meA.json.ranking.rank === 1 && meA.json.ranking.points === 450 && meA.json.ranking.time === 39, JSON.stringify(meA.json && meA.json.ranking));
-    check('jogadora B: 2º lugar, 320 pts em 0:29', meB.json && meB.json.ranking && meB.json.ranking.rank === 2 && meB.json.ranking.points === 320 && meB.json.ranking.time === 29, JSON.stringify(meB.json && meB.json.ranking));
+    check('jogadora B: 2º lugar, 250 pts em 0:29', meB.json && meB.json.ranking && meB.json.ranking.rank === 2 && meB.json.ranking.points === 250 && meB.json.ranking.time === 29, JSON.stringify(meB.json && meB.json.ranking));
     const regE = await req('POST', '/api/auth/register', { name: 'Sem Partida', phone: '(31) 98765-4321', password: 'teste123' });
     check('cadastro da jogadora E (sem partida)', regE.status === 201, JSON.stringify(regE.json));
     const meE = await req('GET', '/api/me', null, regE.json.token);
@@ -479,7 +479,7 @@ async function waitReady() {
     check('depois de desistir dá para começar uma partida nova', startC2.status === 200 && startC2.json.stepIndex === 0 && startC2.json.runId !== startC.json.runId, JSON.stringify(startC2.json));
 
     console.log('== Aviso de ultrapassagem no ranking ==');
-    // A jogadora B está em 2º (320 pts). Abrir o jogo grava a posição vista.
+    // A jogadora B está em 2º (250 pts). Abrir o jogo grava a posição vista.
     const meB1 = await req('GET', '/api/me', null, tokenB);
     check('primeira abertura: sem aviso (sem posição anterior)', meB1.json && meB1.json.overtake === null && meB1.json.ranking && meB1.json.ranking.rank === 2, JSON.stringify(meB1.json && { overtake: meB1.json.overtake, ranking: meB1.json.ranking }));
     // A jogadora C termina uma partida perfeita (450 pts) e passa a B.
@@ -599,16 +599,53 @@ async function waitReady() {
       try { fs.rmSync(TMP2, { recursive: true, force: true }); } catch (e) {}
     }
 
+
+    console.log('== Fase 2 Coelogyne (regra nova + cupom nas duas fases) ==');
+    // Jogadora A já gabaritou a fase 1: escolhe flaccida para começar.
+    const choose2 = await req('POST', '/api/phase2/plant', { plantId: 'flaccida' }, tokenA);
+    check('escolha da Coelogyne inicial (flaccida)', choose2.status === 200 && choose2.json.phase2PlantId === 'flaccida', JSON.stringify(choose2.json));
+    const meFase2 = await req('GET', '/api/me', null, tokenA);
+    check('orquidário com 2º vaso (Coelogyne saudável)', meFase2.json && meFase2.json.garden2 && meFase2.json.garden2.state === 'healthy' && meFase2.json.phase2.available === true, JSON.stringify(meFase2.json && meFase2.json.garden2));
+    const start2 = await req('POST', '/api/run/start', { phase: 2 }, tokenA);
+    check('partida fase 2 iniciada', start2.status === 200 && start2.json.phase === 2, JSON.stringify(start2.json));
+    const run2 = await req('GET', '/api/run', null, tokenA);
+    check('fase 2: 16 passos (12 perguntas + 4 pragas)', run2.json && run2.json.totalSteps === 16 && run2.json.totalQuiz === 12 && run2.json.totalPests === 4, JSON.stringify(run2.json));
+    check('fase 2 começa pelo bloco da escolhida (flaccida)', run2.json && run2.json.steps[0].plantId === 'flaccida', JSON.stringify(run2.json && run2.json.steps[0]));
+    const steps2 = DATA.buildSteps(2, 'flaccida');
+    const unlocks2 = [];
+    let lastP2 = null;
+    for (let i = 0; i < steps2.length; i++) {
+      const st = steps2[i];
+      const item = st.kind === 'quiz'
+        ? DATA.PHASE2_QUESTIONS.find((q) => q.id === st.ref)
+        : DATA.PHASE2_PESTS.find((x) => x.id === st.ref);
+      const ci = DATA.presentedOptions(item, start2.json.runId, i).correctIndex;
+      lastP2 = await req('POST', '/api/run/answer', { optionIndex: ci, elapsedSeconds: 20 + i }, tokenA);
+      if (lastP2.status !== 200) { check(`fase2 resposta ${i + 1}`, false, JSON.stringify(lastP2.json)); break; }
+      if (lastP2.json.unlockedCard) unlocks2.push(lastP2.json.unlockedCard.id);
+      if (i === 3) check('praga da fase 2 não conta para a carta (quiz segue 3)', lastP2.json.quizCorrect === 3 && lastP2.json.pestCorrect === 1 && !lastP2.json.unlockedCard, JSON.stringify(lastP2.json));
+    }
+    check('fase 2: 4 cartas na ordem (escolhida primeiro)', JSON.stringify(unlocks2) === JSON.stringify(['flaccida', 'cristata', 'ochroleuca', 'intermedia']), JSON.stringify(unlocks2));
+    check('fase 2 gabaritada (12/12 + 4/4)', lastP2.json.finished && lastP2.json.finished.perfect === true && lastP2.json.finished.quizCorrect === 12 && lastP2.json.finished.pestCorrect === 4, JSON.stringify(lastP2.json.finished));
+    check('cupom DESAFIO15 ao gabaritar as duas fases (prize)', lastP2.json.finished && lastP2.json.finished.prize === true && lastP2.json.finished.prizeCode === 'DESAFIO15', JSON.stringify(lastP2.json.finished));
+    const me2b = await req('GET', '/api/me', null, tokenA);
+    check('coleção com 9 cartas e fase 2 concluída', me2b.json && me2b.json.player.unlockedCards.length === 9 && me2b.json.player.completedPhase2 === true, JSON.stringify(me2b.json && me2b.json.player));
+    check('Coelogyne floresceu no 2º vaso', me2b.json && me2b.json.garden2 && me2b.json.garden2.state === 'flowered', JSON.stringify(me2b.json && me2b.json.garden2));
+    const waterFase2 = await req('POST', '/api/garden2/water', {}, tokenA);
+    check('regar Coelogyne soma +20% (dobro da Cattleya)', waterFase2.status === 200 && waterFase2.json.garden && waterFase2.json.garden.waterLevel === 120, JSON.stringify(waterFase2.json));
+    const placeholder = await req('GET', '/assets/coelogyne-flaccida-flor.svg');
+    check('placeholder de arte Coelogyne servido e marcado', placeholder.status === 200 && placeholder.text.includes('ARTE PENDENTE'));
+
     console.log('== Indicar amigos ==');
     const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${cfg.json.baseUrl}`;
     check('texto de indicar amigos contém o link público', referText.includes(BASE_URL));
-    check('tela inicial não promete cupom', !home.text.includes('15%') && !home.text.includes('cupom'));
+    check('código do cupom não vaza na tela inicial/instruções', !home.text.includes('DESAFIO15'));
     check('tela de instruções existe (como jogar + tempo no ranking)', home.text.includes('Como jogar') && home.text.includes('O tempo conta') && home.text.includes('quem foi mais rápido fica na frente'));
     const card = await req('GET', '/assets/mestre-das-cattleyas.jpg');
     check('carta de conquista (Mestre das Cattleyas) existe e é servida', card.status === 200 && home.text.includes('mestre-das-cattleyas.jpg'));
     const appJs = await req('GET', '/app.js');
-    check('app.js não promete cupom no final', appJs.status === 200 && !appJs.text.includes('cupom de 15%') && !appJs.text.includes('15% de desconto'));
-    check('alerta de nível existe (dica de regar/adubar ao subir de estágio)', appJs.status === 200 && home.text.includes('unlock-tip') && appJs.text.includes('Regue e adube para fazer a semente brotar') && appJs.text.includes('Regue e adube para ela continuar com flor'));
+    check('app.js promete cupom só gabaritando as duas fases', appJs.status === 200 && appJs.text.includes('gabaritou as duas fases e ganhou o cupom de 15%'));
+    check('alerta de nível existe (dica de regar/adubar ao subir de estágio)', appJs.status === 200 && home.text.includes('unlock-tip') && appJs.text.includes('Regue e adube para fazer a semente brotar') && appJs.text.includes('Regue e adube para ela florir'));
     check('ranking só tem Voltar ao início, sem botão Voltar (Mestre, 2026-12-09)', home.text.includes('btn-ranking-home') && !home.text.includes('btn-ranking-back') && appJs.status === 200 && !appJs.text.includes('btn-ranking-back'));
 
     console.log(`\nResultado: ${passed} passaram, ${failed} falharam.`);

@@ -23,10 +23,12 @@ const path = require('path');
 
 const {
   PLANTS,
-  UNLOCK_ORDER,
-  QUESTIONS,
-  PESTS,
-  STEPS,
+  COELOGYNE_PLANTS,
+  ALL_PLANTS,
+  PHASES,
+  COUPON_CODE,
+  buildSteps,
+  unlockOrderFor,
   POINTS,
   STAGE_NAMES,
   presentedOptions,
@@ -80,8 +82,10 @@ function publicPlayer(p) {
     phone: p.phone,
     email: p.email || null,
     mascotPlantId: p.mascot_plant_id || null,
+    phase2PlantId: p.phase2_plant_id || null,
     unlockedCards: JSON.parse(p.unlocked_cards || '[]'),
     completedChallenge: !!p.completed_challenge,
+    completedPhase2: !!p.completed_phase2,
     bestCorrect: p.best_correct || 0,
     bestTime: p.best_time ?? null,
     bestPoints: p.best_points || 0,
@@ -93,7 +97,7 @@ function isValidEmail(email) {
 }
 
 function plantById(id) {
-  return PLANTS.find((p) => p.id === id) || null;
+  return ALL_PLANTS.find((p) => p.id === id) || null;
 }
 
 // ---------- orquidário virtual (cuidados semanais) ----------
@@ -137,7 +141,7 @@ function gardenStreak(log) {
   return streak;
 }
 
-function gardenState(player) {
+function gardenState(player, waterDrain = 20) {
   if (!player.mascot_plant_id) return null;
   const today = new Date().toISOString().slice(0, 10);
   let log = [];
@@ -163,7 +167,7 @@ function gardenState(player) {
     if (days == null) return base;
     return Math.max(0, Math.round(base - drain * days));
   };
-  const waterLevel = levelNow(player.garden_water_level, player.garden_watered_at || plantAt, 20);
+  const waterLevel = levelNow(player.garden_water_level, player.garden_watered_at || plantAt, waterDrain);
   const fertilizerLevel = levelNow(player.garden_fertilizer_level, player.garden_fed_at || plantAt, 10);
   const streak = gardenStreak(log);
   const base = { streak, waterLevel, fertilizerLevel, wateredToday, fedToday };
@@ -200,13 +204,32 @@ function gardenState(player) {
 // volta a 0) — para florir de novo é preciso gabaritar ou cuidar 4
 // semanas seguidas. A causa da morte fica guardada (falta ou excesso)
 // para a mensagem certa na tela.
-async function refreshGarden(player) {
-  const g = gardenState(player);
-  if (g && g.state === 'dead' && !player.garden_dead) {
-    await store.updatePlayer(player.id, { garden_dead: 1, garden_dead_cause: g.deadCause || 'lack' });
+// Fase 2 (Coelogyne): mesmo orquidário, segundo vaso (garden2_*), com
+// drenagem de água dobrada (40%/dia — 2x mais água que a Cattleya).
+function garden2View(player) {
+  return {
+    ...player,
+    mascot_plant_id: player.phase2_plant_id,
+    garden_watered_at: player.garden2_watered_at,
+    garden_fed_at: player.garden2_fed_at,
+    garden_plant_at: player.garden2_plant_at,
+    garden_dead: player.garden2_dead,
+    garden_log: player.garden2_log,
+    garden_flowered: player.garden2_flowered,
+    garden_water_level: player.garden2_water_level,
+    garden_fertilizer_level: player.garden2_fertilizer_level,
+    garden_dead_cause: player.garden2_dead_cause,
+  };
+}
+async function refreshGarden(player, phase = 1) {
+  const view = phase === 2 ? garden2View(player) : player;
+  const g = gardenState(view, phase === 2 ? 40 : 20);
+  const pre = phase === 2 ? 'garden2' : 'garden';
+  if (g && g.state === 'dead' && !view.garden_dead) {
+    await store.updatePlayer(player.id, { [`${pre}_dead`]: 1, [`${pre}_dead_cause`]: g.deadCause || 'lack' });
   }
-  if (g && (g.state === 'wilted' || g.state === 'atrisk' || g.state === 'dead') && player.garden_flowered) {
-    await store.updatePlayer(player.id, { garden_flowered: 0 });
+  if (g && (g.state === 'wilted' || g.state === 'atrisk' || g.state === 'dead') && view.garden_flowered) {
+    await store.updatePlayer(player.id, { [`${pre}_flowered`]: 0 });
   }
   return g;
 }
@@ -215,9 +238,21 @@ async function refreshGarden(player) {
 // não é um estágio do desafio — ela é o estado do orquidário (gabarito
 // ou 4 semanas de cuidado) e aparece quando o jardim está florido.
 // Um estágio a cada 3 acertos, até o botão.
-function mascotStage(player, activeRun) {
-  const n = Math.max(player.best_correct || 0, activeRun ? activeRun.correct_count : 0);
+// Estágio sobe a cada 3 acertos DE CULTIVO (praga não conta).
+function mascotStage(player, activeRun, phase = 1) {
+  const best = phase === 2 ? player.best_correct2 || 0 : player.best_correct || 0;
+  const runQuiz = activeRun && (activeRun.phase || 1) === phase
+    ? (activeRun.quiz_correct ?? activeRun.correct_count ?? 0) : 0;
+  const n = Math.max(best, runQuiz);
   return Math.min(1 + Math.floor(n / 3), 4);
+}
+function phaseOfRun(run) { return (run && run.phase) || 1; }
+function stepsForRun(run, player) {
+  return buildSteps(phaseOfRun(run), player && player.phase2_plant_id);
+}
+function phaseTotals(phase) {
+  const ph = PHASES[phase];
+  return { totalQuiz: ph.questions.length, totalPests: ph.pests.length };
 }
 
 async function authPlayer(req) {
@@ -226,19 +261,22 @@ async function authPlayer(req) {
   return await store.getPlayerByToken(token);
 }
 
-function stepByIndex(i) {
-  const s = STEPS[i];
-  if (s.kind === 'quiz') return QUESTIONS.find((q) => q.id === s.ref);
-  return PESTS.find((p) => p.id === s.ref);
+function stepByIndex(i, run, player) {
+  const phase = phaseOfRun(run);
+  const s = stepsForRun(run, player)[i];
+  const ph = PHASES[phase];
+  if (s.kind === 'quiz') return ph.questions.find((q) => q.id === s.ref);
+  return ph.pests.find((p) => p.id === s.ref);
 }
 
 // Versão pública de um passo: pergunta + alternativas, SEM resposta certa,
 // SEM explicação e, nos ataques, SEM o nome da praga. As alternativas vêm
 // na ordem embaralhada da partida (runId), então a letra certa muda a
 // cada partida e ninguém decora.
-function publicStep(i, runId) {
-  const s = STEPS[i];
-  const item = stepByIndex(i);
+function publicStep(i, run, player) {
+  const s = stepsForRun(run, player)[i];
+  const item = stepByIndex(i, run, player);
+  const runId = run.id;
   const presented = presentedOptions(item, runId, i);
   if (s.kind === 'quiz') {
     return {
@@ -262,12 +300,14 @@ function publicStep(i, runId) {
 // Nos ataques, a pergunta é só a descrição do sintoma; a explicação
 // (depois de responder) revela qual praga era.
 async function wrongAnswersForRun(run) {
+  const player = await store.getPlayerById(run.player_id);
+  const steps = stepsForRun(run, player);
   const answers = await store.getRunAnswers(run.id);
   const wrong = [];
   for (const a of answers) {
     if (a.correct) continue;
-    const s = STEPS[a.step_index];
-    const item = stepByIndex(a.step_index);
+    const s = steps[a.step_index];
+    const item = stepByIndex(a.step_index, run, player);
     const presented = presentedOptions(item, run.id, a.step_index);
     wrong.push({
       stepIndex: a.step_index,
@@ -287,9 +327,14 @@ async function wrongAnswersForRun(run) {
 async function lastFinishedSummary(playerId) {
   const run = await store.getLastFinishedRun(playerId);
   if (!run) return null;
+  const totals = phaseTotals(phaseOfRun(run));
   return {
-    correctCount: run.correct_count,
-    totalSteps: STEPS.length,
+    phase: phaseOfRun(run),
+    correctCount: run.quiz_correct ?? run.correct_count,
+    quizCorrect: run.quiz_correct ?? run.correct_count,
+    pestCorrect: run.pest_correct || 0,
+    ...totals,
+    totalSteps: totals.totalQuiz + totals.totalPests,
     points: run.points,
     elapsedSeconds: run.elapsed_seconds,
     perfect: !!run.perfect,
@@ -311,18 +356,21 @@ async function myRankingInfo(playerId) {
 // ---------- rotas da API ----------
 
 async function handleApi(req, res, pathname) {
-  // Plantas da Fase 1 (dados públicos: nome, foto e cor da flor).
+  // Plantas das fases 1 e 2 (dados públicos: nome, foto e cor da flor).
   if (req.method === 'GET' && pathname === '/api/plants') {
     return sendJson(
       res,
       200,
-      PLANTS.map((p) => ({
+      ALL_PLANTS.map((p) => ({
         id: p.id,
         name: p.name,
         short: p.short,
         photo: p.photo,
         flowerColor: p.flowerColor,
         lipColor: p.lipColor,
+        phase: p.phase || 1,
+        waterFactor: p.waterFactor || 1,
+        placeholderArt: !!p.placeholderArt,
         stages: p.stages || null,
         wilted: p.wilted || null,
         dead: p.dead || null,
@@ -461,6 +509,8 @@ async function handleApi(req, res, pathname) {
   if (req.method === 'GET' && pathname === '/api/me') {
     const activeRun = await store.getActiveRun(player.id);
     const garden = await refreshGarden(player);
+    const garden2 = player.phase2_plant_id ? await refreshGarden(player, 2) : null;
+    const stage2 = garden2 && garden2.state === 'flowered' ? 5 : mascotStage(player, activeRun, 2);
     // A flor (estágio 5) aparece quando o orquidário está florido
     // (gabarito ou 4 semanas de cuidado); senão, o estágio do desafio.
     const stage = garden && garden.state === 'flowered' ? 5 : mascotStage(player, activeRun);
@@ -484,6 +534,16 @@ async function handleApi(req, res, pathname) {
       stage,
       stageName: STAGE_NAMES[stage - 1],
       garden,
+      garden2,
+      stage2,
+      stage2Name: STAGE_NAMES[stage2 - 1],
+      phase2: {
+        plantId: player.phase2_plant_id || null,
+        completed: !!player.completed_phase2,
+        // Fase 2 abre com as 5 cartas da fase 1 (ou gabarito da fase 1).
+        available: !!player.completed_challenge ||
+          PLANTS.every((pl) => JSON.parse(player.unlocked_cards || '[]').includes(pl.id)),
+      },
       // Posição no ranking (null quando ainda não terminou nenhuma partida)
       // e o resultado da última partida terminada (com as erradas), para
       // rever o que errou mesmo depois de atualizar a página.
@@ -493,8 +553,11 @@ async function handleApi(req, res, pathname) {
       activeRun: activeRun
         ? {
             id: activeRun.id,
+            phase: phaseOfRun(activeRun),
             stepIndex: (await store.getRunAnswers(activeRun.id)).length,
-            correctCount: activeRun.correct_count,
+            correctCount: activeRun.quiz_correct ?? activeRun.correct_count,
+            quizCorrect: activeRun.quiz_correct ?? activeRun.correct_count,
+            pestCorrect: activeRun.pest_correct || 0,
             points: activeRun.points,
             elapsedSeconds: activeRun.elapsed_seconds,
           }
@@ -544,7 +607,7 @@ async function handleApi(req, res, pathname) {
   if (req.method === 'POST' && pathname === '/api/mascot') {
     const body = await readBody(req);
     const plant = plantById(body.plantId);
-    if (!plant) return sendJson(res, 400, { error: 'Escolha uma das 5 plantas.' });
+    if (!plant || (plant.phase || 1) !== 1) return sendJson(res, 400, { error: 'Escolha uma das 5 plantas.' });
     if (player.mascot_plant_id && await store.countRuns(player.id) > 0) {
       return sendJson(res, 400, { error: 'A planta do orquidário já foi escolhida.' });
     }
@@ -562,22 +625,46 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, { ok: true, mascotPlantId: plant.id });
   }
 
+  // Escolher a Coelogyne inicial da Fase 2 (só antes da 1ª partida da
+  // fase 2). Ela é a 1ª carta da fase e o 2º vaso do orquidário.
+  if (req.method === 'POST' && pathname === '/api/phase2/plant') {
+    const body = await readBody(req);
+    const plant = plantById(body.plantId);
+    if (!plant || plant.phase !== 2) return sendJson(res, 400, { error: 'Escolha uma das 4 Coelogyne.' });
+    const unlocked = JSON.parse(player.unlocked_cards || '[]');
+    const available = !!player.completed_challenge || PLANTS.every((pl) => unlocked.includes(pl.id));
+    if (!available) return sendJson(res, 400, { error: 'Complete as 5 cartas da Fase 1 para abrir a Fase 2.' });
+    if (player.phase2_plant_id && await store.countRuns(player.id, 2) > 0) {
+      return sendJson(res, 400, { error: 'A Coelogyne inicial já foi escolhida.' });
+    }
+    await store.updatePlayer(player.id, {
+      phase2_plant_id: plant.id,
+      garden2_plant_at: new Date().toISOString(),
+      garden2_dead: 0, garden2_dead_cause: null,
+      garden2_watered_at: null, garden2_fed_at: null,
+      garden2_water_level: 100, garden2_fertilizer_level: 100, garden2_log: '[]',
+    });
+    return sendJson(res, 200, { ok: true, phase2PlantId: plant.id });
+  }
+
   // Cuidar da planta do orquidário: regar soma +10% de água e adubar
   // soma +20% de adubo (Mestre, 2026-12-09). Cada clique soma o
   // incremento e o nível pode passar de 100% (até 200%): 101–149% fica
   // amarelo, 150% ou mais fica vermelho e a planta fica quase morta;
   // 200% (ou os dois em 150%) mata a planta.
-  if (req.method === 'POST' && (pathname === '/api/garden/water' || pathname === '/api/garden/feed')) {
+  if (req.method === 'POST' && ['/api/garden/water', '/api/garden/feed', '/api/garden2/water', '/api/garden2/feed'].includes(pathname)) {
     const kind = pathname.endsWith('/water') ? 'w' : 'f';
-    if (!player.mascot_plant_id) {
+    const phase = pathname.startsWith('/api/garden2/') ? 2 : 1;
+    const pre = phase === 2 ? 'garden2' : 'garden';
+    if (phase === 2 ? !player.phase2_plant_id : !player.mascot_plant_id) {
       return sendJson(res, 400, { error: 'Escolha a planta do seu orquidário virtual primeiro.' });
     }
-    const g = await refreshGarden(player);
+    const g = await refreshGarden(player, phase);
     if (g.state === 'dead') {
       return sendJson(res, 400, { error: 'A planta morreu. Jogue de novo para ganhar outra orquídea.' });
     }
     const level = kind === 'w' ? g.waterLevel : g.fertilizerLevel;
-    const inc = kind === 'w' ? 10 : 20;
+    const inc = kind === 'w' ? (phase === 2 ? 20 : 10) : 20; // Coelogyne: rega em dobro
     if (level >= 200) {
       return sendJson(res, 400, {
         error: kind === 'w' ? 'A água já está no máximo (200%)!' : 'O adubo já está no máximo (200%)!',
@@ -586,38 +673,54 @@ async function handleApi(req, res, pathname) {
     const today = new Date().toISOString().slice(0, 10);
     let log = [];
     try {
-      log = JSON.parse(player.garden_log || '[]');
+      log = JSON.parse(player[`${pre}_log`] || '[]');
     } catch (e) {
       log = [];
     }
     log.push({ t: kind, d: today });
     const now = new Date().toISOString();
     const newLevel = Math.min(200, level + inc);
-    const fields = { garden_log: JSON.stringify(log) };
-    if (kind === 'w') { fields.garden_watered_at = now; fields.garden_water_level = newLevel; }
-    else { fields.garden_fed_at = now; fields.garden_fertilizer_level = newLevel; }
+    const fields = { [`${pre}_log`]: JSON.stringify(log) };
+    if (kind === 'w') { fields[`${pre}_watered_at`] = now; fields[`${pre}_water_level`] = newLevel; }
+    else { fields[`${pre}_fed_at`] = now; fields[`${pre}_fertilizer_level`] = newLevel; }
     await store.updatePlayer(player.id, fields);
     const fresh = await store.getPlayerById(player.id);
     // A rega/adubo pode ter matado a planta por excesso: persiste a
     // morte (e a perda da flor) na hora, não só na próxima abertura.
-    const g2 = await refreshGarden(fresh);
-    return sendJson(res, 200, { ok: true, garden: g2 });
+    const g2 = await refreshGarden(fresh, phase);
+    return sendJson(res, 200, { ok: true, garden: g2, phase });
   }
 
   // Começar (ou continuar) uma partida. Replay livre: pode jogar de
   // novo quando quiser, até quem já fez 100% — o ranking mostra a
   // melhor partida de cada jogador.
   if (req.method === 'POST' && pathname === '/api/run/start') {
+    const body = await readBody(req).catch(() => ({}));
+    const phase = body.phase === 2 ? 2 : 1;
     if (!player.mascot_plant_id) {
       return sendJson(res, 400, { error: 'no_mascot', message: 'Escolha a planta do seu orquidário virtual primeiro.' });
     }
+    if (phase === 2) {
+      const unlocked = JSON.parse(player.unlocked_cards || '[]');
+      const available = !!player.completed_challenge || PLANTS.every((pl) => unlocked.includes(pl.id));
+      if (!available) return sendJson(res, 400, { error: 'Complete as 5 cartas da Fase 1 para abrir a Fase 2.' });
+      if (!player.phase2_plant_id) {
+        return sendJson(res, 400, { error: 'no_phase2_plant', message: 'Escolha a Coelogyne inicial da Fase 2 primeiro.' });
+      }
+    }
     let run = await store.getActiveRun(player.id);
-    if (!run) run = await store.createRun(player.id);
+    if (run && phaseOfRun(run) !== phase) {
+      return sendJson(res, 400, { error: 'Termine ou desista da partida em andamento antes de trocar de fase.' });
+    }
+    if (!run) run = await store.createRun(player.id, phase);
     const stepIndex = (await store.getRunAnswers(run.id)).length;
     return sendJson(res, 200, {
       runId: run.id,
+      phase,
       stepIndex,
-      correctCount: run.correct_count,
+      correctCount: run.quiz_correct ?? run.correct_count,
+      quizCorrect: run.quiz_correct ?? run.correct_count,
+      pestCorrect: run.pest_correct || 0,
       points: run.points,
       elapsedSeconds: run.elapsed_seconds,
     });
@@ -628,26 +731,39 @@ async function handleApi(req, res, pathname) {
     const run = await store.getActiveRun(player.id);
     if (!run) return sendJson(res, 404, { error: 'Nenhuma partida em andamento.' });
     const answers = await store.getRunAnswers(run.id);
+    const steps = stepsForRun(run, player);
     return sendJson(res, 200, {
       runId: run.id,
+      phase: phaseOfRun(run),
       stepIndex: answers.length,
-      correctCount: run.correct_count,
+      correctCount: run.quiz_correct ?? run.correct_count,
+      quizCorrect: run.quiz_correct ?? run.correct_count,
+      pestCorrect: run.pest_correct || 0,
+      ...phaseTotals(phaseOfRun(run)),
       points: run.points,
       elapsedSeconds: run.elapsed_seconds,
-      totalSteps: STEPS.length,
-      steps: STEPS.map((_, i) => publicStep(i, run.id)),
+      totalSteps: steps.length,
+      steps: steps.map((_, i) => publicStep(i, run, player)),
       answers: answers.map((a) => ({ stepIndex: a.step_index, correct: !!a.correct })),
     });
   }
 
   // Responder o passo atual.
+  // REGRA (Felipão, 2026-12-21): 3 acertos de CULTIVO = 1 carta; o ataque
+  // de praga vem depois do bloco e NÃO conta nos 3 da próxima carta.
+  // Gabarito/perfeito = todas as perguntas de cultivo certas E todos os
+  // ataques resolvidos (fase 1: 15 + 5; fase 2: 12 + 4). O cupom de 15%
+  // só vale para quem gabaritar as DUAS fases (prize na 2ª que fechar).
   if (req.method === 'POST' && pathname === '/api/run/answer') {
     const body = await readBody(req);
     const run = await store.getActiveRun(player.id);
     if (!run) return sendJson(res, 400, { error: 'Nenhuma partida em andamento.' });
+    const phase = phaseOfRun(run);
+    const steps = stepsForRun(run, player);
+    const totals = phaseTotals(phase);
     const answers = await store.getRunAnswers(run.id);
     const stepIndex = answers.length;
-    if (stepIndex >= STEPS.length) {
+    if (stepIndex >= steps.length) {
       return sendJson(res, 400, { error: 'Partida já terminada.' });
     }
     const optionIndex = Number(body.optionIndex);
@@ -655,41 +771,45 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 400, { error: 'Escolha uma das 4 alternativas.' });
     }
     const elapsed = Math.max(0, parseInt(body.elapsedSeconds || '0', 10) || 0);
-    const item = stepByIndex(stepIndex);
+    const step = steps[stepIndex];
+    const item = stepByIndex(stepIndex, run, player);
     const presented = presentedOptions(item, run.id, stepIndex);
     const correct = optionIndex === presented.correctIndex;
     await store.recordAnswer(run.id, stepIndex, optionIndex, correct);
 
     let points = run.points;
-    let correctCount = run.correct_count;
+    let quizCorrect = run.quiz_correct ?? run.correct_count ?? 0;
+    let pestCorrect = run.pest_correct || 0;
+    const quizBefore = quizCorrect;
     let unlockedCard = null;
     if (correct) {
-      correctCount += 1;
       points += POINTS.correct;
-      // A cada 3 acertos, a carta da vez vale +20 — em TODA partida, para
-      // que os pontos dependam só do desempenho da partida (o ranking é
-      // por pontos e tempo). São 5 cartas (até 15 acertos): o 18º acerto
-      // não tem carta, então não vale +20. Desbloquear a carta na coleção
-      // só acontece na primeira vez que ela é ganha; os pontos valem sempre.
-      if (correctCount % 3 === 0) {
-        if (correctCount <= UNLOCK_ORDER.length * 3) points += POINTS.unlock;
-        const unlocked = JSON.parse(player.unlocked_cards || '[]');
-        if (unlocked.length < UNLOCK_ORDER.length) {
-          const nextId = UNLOCK_ORDER[unlocked.length];
-          unlocked.push(nextId);
-          await store.updatePlayer(player.id, { unlocked_cards: JSON.stringify(unlocked) });
-          unlockedCard = plantById(nextId);
+      if (step.kind === 'pest') {
+        pestCorrect += 1; // praga: pontos, mas NÃO conta para a carta
+      } else {
+        quizCorrect += 1;
+        const order = unlockOrderFor(phase, player.phase2_plant_id);
+        if (quizCorrect % 3 === 0 && quizCorrect <= order.length * 3) {
+          points += POINTS.unlock;
+          const unlocked = JSON.parse(player.unlocked_cards || '[]');
+          const phaseUnlocked = order.filter((id) => unlocked.includes(id));
+          if (phaseUnlocked.length < order.length) {
+            const nextId = order[phaseUnlocked.length];
+            if (!unlocked.includes(nextId)) {
+              unlocked.push(nextId);
+              await store.updatePlayer(player.id, { unlocked_cards: JSON.stringify(unlocked) });
+            }
+            unlockedCard = plantById(nextId);
+          }
+          if (quizCorrect === totals.totalQuiz) points += POINTS.completeAll;
         }
-        // Completou as 5 cartas na partida (15 acertos): bônus — também
-        // vale em replay, para o gabarito valer sempre 450.
-        if (correctCount === 15) points += POINTS.completeAll;
       }
     }
 
-    const isLast = stepIndex === STEPS.length - 1;
+    const isLast = stepIndex === steps.length - 1;
     let finished = null;
     if (isLast) {
-      const perfect = correctCount === STEPS.length;
+      const perfect = quizCorrect === totals.totalQuiz && pestCorrect === totals.totalPests;
       let flowered = 0;
       if (perfect) {
         flowered = 1;
@@ -698,80 +818,79 @@ async function handleApi(req, res, pathname) {
       await store.updateRun(run.id, {
         status: 'finished',
         finished_at: new Date().toISOString(),
-        correct_count: correctCount,
+        correct_count: quizCorrect,
+        quiz_correct: quizCorrect,
+        pest_correct: pestCorrect,
         elapsed_seconds: elapsed,
         points,
         perfect: perfect ? 1 : 0,
         flowered,
       });
       const fresh = await store.getPlayerById(player.id);
-      // Prêmio PAUSADO (Mestre, 2026-12-08): o cupom de 15% não é mais
-      // exibido no final — fica só a mensagem de parabéns. A lógica do
-      // `prize` (só no primeiro gabarito) continua guardada aqui para
-      // retomar depois, quando ele decidir o prêmio.
-      const prize = perfect && !fresh.completed_challenge;
-      // Ranking por pontos e tempo (Mestre, 2026-12-08): a melhor partida
-      // é a de mais pontos; empatando, a mais rápida.
-      const better =
-        points > fresh.best_points ||
-        (points === fresh.best_points && (fresh.best_time == null || elapsed < fresh.best_time));
-      if (better) {
+      // Cupom de 15%: só quem gabaritar as DUAS fases, uma única vez —
+      // o prize dispara na fase que fechar o segundo gabarito.
+      const prize = perfect && (
+        (phase === 1 && fresh.completed_phase2 && !fresh.completed_challenge) ||
+        (phase === 2 && fresh.completed_challenge && !fresh.completed_phase2)
+      );
+      if (phase === 1) {
+        const better =
+          points > fresh.best_points ||
+          (points === fresh.best_points && (fresh.best_time == null || elapsed < fresh.best_time));
+        if (better) {
+          await store.updatePlayer(player.id, {
+            best_correct: quizCorrect, best_time: elapsed, best_points: points,
+          });
+        }
+      } else if (quizCorrect > (fresh.best_correct2 || 0)) {
+        await store.updatePlayer(player.id, { best_correct2: quizCorrect });
+      }
+      const pre = phase === 2 ? 'garden2' : 'garden';
+      if (perfect) {
         await store.updatePlayer(player.id, {
-          best_correct: correctCount,
-          best_time: elapsed,
-          best_points: points,
+          [phase === 2 ? 'completed_phase2' : 'completed_challenge']: 1,
+          [`${pre}_flowered`]: 1,
         });
       }
-      if (perfect) await store.updatePlayer(player.id, { completed_challenge: 1 });
-      // Gabarito: a planta floresce no orquidário (garden_flowered) — daí
-      // é só manter regada e adubada para continuar com flor.
-      if (perfect) await store.updatePlayer(player.id, { garden_flowered: 1 });
-      // Planta morta no orquidário: terminar a fase ganha um vaso novo.
-      if (fresh.garden_dead) {
+      // Planta morta no orquidário da fase: terminar a fase ganha vaso novo.
+      if (fresh[`${pre}_dead`]) {
         await store.updatePlayer(player.id, {
-          garden_dead: 0,
-          garden_dead_cause: null,
-          garden_flowered: 0,
-          garden_plant_at: new Date().toISOString(),
-          garden_watered_at: null,
-          garden_fed_at: null,
-          garden_water_level: 100,
-          garden_fertilizer_level: 100,
-          garden_log: '[]',
+          [`${pre}_dead`]: 0, [`${pre}_dead_cause`]: null, [`${pre}_flowered`]: 0,
+          [`${pre}_plant_at`]: new Date().toISOString(),
+          [`${pre}_watered_at`]: null, [`${pre}_fed_at`]: null,
+          [`${pre}_water_level`]: 100, [`${pre}_fertilizer_level`]: 100,
+          [`${pre}_log`]: '[]',
         });
       }
       finished = {
-        perfect,
-        flowered: !!flowered,
-        prize,
-        correctCount,
-        totalSteps: STEPS.length,
-        points,
-        elapsedSeconds: elapsed,
+        phase, perfect, flowered: !!flowered, prize,
+        prizeCode: prize ? COUPON_CODE : null,
+        correctCount: quizCorrect, quizCorrect, pestCorrect,
+        ...totals, totalSteps: steps.length,
+        points, elapsedSeconds: elapsed,
         wrongAnswers: await wrongAnswersForRun(run),
       };
     } else {
       await store.updateRun(run.id, {
-        correct_count: correctCount,
-        elapsed_seconds: elapsed,
-        points,
+        correct_count: quizCorrect, quiz_correct: quizCorrect,
+        pest_correct: pestCorrect, elapsed_seconds: elapsed, points,
       });
     }
 
     const freshPlayer = await store.getPlayerById(player.id);
-    // Subiu de nível na partida? (estágio da partida, não do melhor
-    // desempenho — para o alerta aparecer também em replay.) O estágio
-    // sobe a cada 3 acertos: 3 mudinha, 6 adulta, 9 botão.
-    const runStageBefore = Math.min(1 + Math.floor((correct ? correctCount - 1 : correctCount) / 3), 4);
-    const runStage = Math.min(1 + Math.floor(correctCount / 3), 4);
+    const runStageBefore = Math.min(1 + Math.floor(quizBefore / 3), 4);
+    const runStage = Math.min(1 + Math.floor(quizCorrect / 3), 4);
+    const stageNow = mascotStage(freshPlayer,
+      isLast ? null : { phase, quiz_correct: quizCorrect }, phase);
     return sendJson(res, 200, {
       correct,
       correctIndex: presented.correctIndex,
       explanation: item.explanation,
-      correctCount,
+      phase,
+      correctCount: quizCorrect, quizCorrect, pestCorrect,
       points,
-      stage: mascotStage(freshPlayer, isLast ? null : { correct_count: correctCount }),
-      stageName: STAGE_NAMES[mascotStage(freshPlayer, isLast ? null : { correct_count: correctCount }) - 1],
+      stage: stageNow,
+      stageName: STAGE_NAMES[stageNow - 1],
       runStage,
       stageUp: runStage > runStageBefore,
       unlockedCard,

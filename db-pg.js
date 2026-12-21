@@ -56,7 +56,19 @@ function ensureInit() {
           garden_fertilizer_level INTEGER,
           garden_dead_cause TEXT,
           email TEXT,
-          last_seen_rank INTEGER
+          last_seen_rank INTEGER,
+          completed_phase2 INTEGER NOT NULL DEFAULT 0,
+          phase2_plant_id TEXT,
+          best_correct2 INTEGER NOT NULL DEFAULT 0,
+          garden2_watered_at TEXT,
+          garden2_fed_at TEXT,
+          garden2_plant_at TEXT,
+          garden2_dead INTEGER NOT NULL DEFAULT 0,
+          garden2_log TEXT NOT NULL DEFAULT '[]',
+          garden2_flowered INTEGER NOT NULL DEFAULT 0,
+          garden2_water_level INTEGER,
+          garden2_fertilizer_level INTEGER,
+          garden2_dead_cause TEXT
         );
         -- Migração: bancos criados antes do orquidário ganham as colunas.
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_watered_at TEXT;
@@ -70,6 +82,18 @@ function ensureInit() {
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_dead_cause TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS email TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS last_seen_rank INTEGER;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS completed_phase2 INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS phase2_plant_id TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS best_correct2 INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_watered_at TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_fed_at TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_plant_at TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_dead INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_log TEXT NOT NULL DEFAULT '[]';
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_flowered INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_water_level INTEGER;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_fertilizer_level INTEGER;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_dead_cause TEXT;
         -- Códigos de recuperação de senha (6 dígitos, 15 min, uso único).
         CREATE TABLE IF NOT EXISTS password_resets (
           id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -95,8 +119,14 @@ function ensureInit() {
           elapsed_seconds INTEGER NOT NULL DEFAULT 0,
           points INTEGER NOT NULL DEFAULT 0,
           perfect INTEGER NOT NULL DEFAULT 0,
-          flowered INTEGER NOT NULL DEFAULT 0
+          flowered INTEGER NOT NULL DEFAULT 0,
+          phase INTEGER NOT NULL DEFAULT 1,
+          quiz_correct INTEGER NOT NULL DEFAULT 0,
+          pest_correct INTEGER NOT NULL DEFAULT 0
         );
+        ALTER TABLE runs ADD COLUMN IF NOT EXISTS phase INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE runs ADD COLUMN IF NOT EXISTS quiz_correct INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE runs ADD COLUMN IF NOT EXISTS pest_correct INTEGER NOT NULL DEFAULT 0;
         CREATE TABLE IF NOT EXISTS answers (
           id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
           run_id INTEGER NOT NULL,
@@ -207,12 +237,12 @@ async function getActiveRun(playerId) {
   return rows[0] || null;
 }
 
-async function createRun(playerId) {
+async function createRun(playerId, phase = 1) {
   await ensureInit();
   const now = new Date().toISOString();
   const { rows } = await pool.query(
-    'INSERT INTO runs (player_id, started_at) VALUES ($1, $2) RETURNING *',
-    [playerId, now]
+    'INSERT INTO runs (player_id, started_at, phase) VALUES ($1, $2, $3) RETURNING *',
+    [playerId, now, phase]
   );
   return rows[0];
 }
@@ -245,11 +275,11 @@ async function updateRun(id, fields) {
   ]);
 }
 
-async function countRuns(playerId) {
+async function countRuns(playerId, phase) {
   await ensureInit();
-  const { rows } = await pool.query('SELECT COUNT(*) AS n FROM runs WHERE player_id = $1', [
-    playerId,
-  ]);
+  const { rows } = phase
+    ? await pool.query('SELECT COUNT(*) AS n FROM runs WHERE player_id = $1 AND phase = $2', [playerId, phase])
+    : await pool.query('SELECT COUNT(*) AS n FROM runs WHERE player_id = $1', [playerId]);
   return Number(rows[0].n);
 }
 
@@ -329,14 +359,14 @@ async function getRanking(limit = 100) {
   const { rows } = await pool.query(
     `SELECT player_id, name, correct, time, points, finished_at FROM (
        SELECT r.player_id AS player_id, p.name AS name,
-              r.correct_count AS correct, r.elapsed_seconds AS time,
+              CASE WHEN r.correct_count > 15 THEN 15 ELSE r.correct_count END AS correct, r.elapsed_seconds AS time,
               r.points AS points, r.finished_at AS finished_at,
               ROW_NUMBER() OVER (
                 PARTITION BY r.player_id
                 ORDER BY r.points DESC, r.elapsed_seconds ASC
               ) AS rn
        FROM runs r JOIN players p ON p.id = r.player_id
-       WHERE r.status = 'finished'
+       WHERE r.status = 'finished' AND COALESCE(r.phase, 1) = 1
      ) s WHERE rn = 1
      ORDER BY points DESC, time ASC LIMIT $1`,
     [limit]

@@ -41,7 +41,19 @@ db.exec(`
     garden_fertilizer_level INTEGER,
     garden_dead_cause TEXT,
     email TEXT,
-    last_seen_rank INTEGER
+    last_seen_rank INTEGER,
+    completed_phase2 INTEGER NOT NULL DEFAULT 0,
+    phase2_plant_id TEXT,
+    best_correct2 INTEGER NOT NULL DEFAULT 0,
+    garden2_watered_at TEXT,
+    garden2_fed_at TEXT,
+    garden2_plant_at TEXT,
+    garden2_dead INTEGER NOT NULL DEFAULT 0,
+    garden2_log TEXT NOT NULL DEFAULT '[]',
+    garden2_flowered INTEGER NOT NULL DEFAULT 0,
+    garden2_water_level INTEGER,
+    garden2_fertilizer_level INTEGER,
+    garden2_dead_cause TEXT
   );
   CREATE TABLE IF NOT EXISTS password_resets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,7 +79,10 @@ db.exec(`
     elapsed_seconds INTEGER NOT NULL DEFAULT 0,
     points INTEGER NOT NULL DEFAULT 0,
     perfect INTEGER NOT NULL DEFAULT 0,
-    flowered INTEGER NOT NULL DEFAULT 0
+    flowered INTEGER NOT NULL DEFAULT 0,
+    phase INTEGER NOT NULL DEFAULT 1,
+    quiz_correct INTEGER NOT NULL DEFAULT 0,
+    pest_correct INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS answers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,9 +111,25 @@ db.exec(`
     ['garden_dead_cause', 'TEXT'],
     ['email', 'TEXT'],
     ['last_seen_rank', 'INTEGER'],
+    ['completed_phase2', 'INTEGER NOT NULL DEFAULT 0'],
+    ['phase2_plant_id', 'TEXT'],
+    ['best_correct2', 'INTEGER NOT NULL DEFAULT 0'],
+    ['garden2_watered_at', 'TEXT'],
+    ['garden2_fed_at', 'TEXT'],
+    ['garden2_plant_at', 'TEXT'],
+    ['garden2_dead', 'INTEGER NOT NULL DEFAULT 0'],
+    ['garden2_log', "TEXT NOT NULL DEFAULT '[]'"],
+    ['garden2_flowered', 'INTEGER NOT NULL DEFAULT 0'],
+    ['garden2_water_level', 'INTEGER'],
+    ['garden2_fertilizer_level', 'INTEGER'],
+    ['garden2_dead_cause', 'TEXT'],
   ];
   for (const [name, type] of gardenCols) {
     if (!cols.includes(name)) db.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);
+  }
+  const runCols = db.prepare('PRAGMA table_info(runs)').all().map((r) => r.name);
+  for (const [name, type] of [['phase', 'INTEGER NOT NULL DEFAULT 1'], ['quiz_correct', 'INTEGER NOT NULL DEFAULT 0'], ['pest_correct', 'INTEGER NOT NULL DEFAULT 0']]) {
+    if (!runCols.includes(name)) db.exec(`ALTER TABLE runs ADD COLUMN ${name} ${type}`);
   }
 }
 
@@ -182,9 +213,9 @@ function getActiveRun(playerId) {
   );
 }
 
-function createRun(playerId) {
+function createRun(playerId, phase = 1) {
   const now = new Date().toISOString();
-  const info = db.prepare('INSERT INTO runs (player_id, started_at) VALUES (?, ?)').run(playerId, now);
+  const info = db.prepare('INSERT INTO runs (player_id, started_at, phase) VALUES (?, ?, ?)').run(playerId, now, phase);
   return db.prepare('SELECT * FROM runs WHERE id = ?').get(info.lastInsertRowid);
 }
 
@@ -208,7 +239,8 @@ function updateRun(id, fields) {
   db.prepare(`UPDATE runs SET ${sets} WHERE id = ?`).run(...keys.map((k) => fields[k]), id);
 }
 
-function countRuns(playerId) {
+function countRuns(playerId, phase) {
+  if (phase) return db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player_id = ? AND phase = ?').get(playerId, phase).n;
   return db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player_id = ?').get(playerId).n;
 }
 
@@ -275,14 +307,14 @@ function getRanking(limit = 100) {
     .prepare(
       `SELECT player_id, name, correct, time, points, finished_at FROM (
          SELECT r.player_id AS player_id, p.name AS name,
-                r.correct_count AS correct, r.elapsed_seconds AS time,
+                CASE WHEN r.correct_count > 15 THEN 15 ELSE r.correct_count END AS correct, r.elapsed_seconds AS time,
                 r.points AS points, r.finished_at AS finished_at,
                 ROW_NUMBER() OVER (
                   PARTITION BY r.player_id
                   ORDER BY r.points DESC, r.elapsed_seconds ASC
                 ) AS rn
          FROM runs r JOIN players p ON p.id = r.player_id
-         WHERE r.status = 'finished'
+         WHERE r.status = 'finished' AND COALESCE(r.phase, 1) = 1
        ) WHERE rn = 1
        ORDER BY points DESC, time ASC LIMIT ?`
     )

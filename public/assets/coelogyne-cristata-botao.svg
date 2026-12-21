@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+<rect width="300" height="300" fill="#fffdf2"/>
+<path d="M95 205 L205 205 L190 275 L110 275 Z" fill="#7a4a2b"/>
+<rect x="88" y="192" width="124" height="18" rx="4" fill="#96603a"/>
+<path d="M150 195 C130 150 105 140 85 120 C120 118 145 145 150 180 C158 140 185 118 218 118 C195 145 170 160 158 195 Z" fill="#4e9a51"/>
+<path d="M150 45 C175 80 140 120 155 175" fill="none" stroke="#4e9a51" stroke-width="4"/><circle cx="141" cy="70" r="8" fill="#ffffff" stroke="#d9c27a" stroke-width="2"/><circle cx="141" cy="70" r="4" fill="#e8a33d"/><circle cx="159" cy="92" r="8" fill="#ffffff" stroke="#d9c27a" stroke-width="2"/><circle cx="159" cy="92" r="4" fill="#e8a33d"/><circle cx="141" cy="114" r="8" fill="#ffffff" stroke="#d9c27a" stroke-width="2"/><circle cx="141" cy="114" r="4" fill="#e8a33d"/><circle cx="159" cy="136" r="8" fill="#ffffff" stroke="#d9c27a" stroke-width="2"/><circle cx="159" cy="136" r="4" fill="#e8a33d"/><circle cx="141" cy="158" r="8" fill="#ffffff" stroke="#d9c27a" stroke-width="2"/><circle cx="141" cy="158" r="4" fill="#e8a33d"/>
+<text x="150" y="32" text-anchor="middle" font-family="sans-serif" font-size="17" font-weight="700" fill="#7a4a2b">ARTE PENDENTE</text>
+<text x="150" y="54" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#333">Coelogyne cristata</text>
+<text x="150" y="292" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#333">Botão (pendente) · vaso marrom</text>
+</svg>

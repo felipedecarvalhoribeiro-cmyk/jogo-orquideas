@@ -1,13 +1,18 @@
 # Desafio Mais Orquídeas — versão pública
 
-Jogo de cartas de cultivo de orquídeas para os clientes da Mais Orquídeas
-(Fase 1: Cattleyas). O jogador responde 15 perguntas de cultivo + 5 ataques
-de praga, desbloqueia as 5 cartas das Cattleyas clássicas, faz a planta
-mascote crescer de semente até florir e entra no ranking com os outros
-jogadores. Quem faz 100% pela primeira vez ganha o cupom de 15% de desconto (o cupom é criado
-na loja — o jogo só mostra a conquista, não aplica desconto no site).
-Jogar de novo e gabaritar outra vez não dá outro cupom: o prêmio vale só
-na primeira vez.
+Jogo de cartas de cultivo de orquídeas para os clientes da Mais Orquídeas.
+Fase 1 (Cattleyas): 15 perguntas de cultivo + 5 ataques de praga, 5 cartas.
+Fase 2 (Coelogyne — cristata, ochroleuca, intermedia, flaccida; o jogador
+escolhe a inicial): 12 perguntas + 4 ataques, 4 cartas, segundo vaso no
+orquidário (2x mais água que a Cattleya, vaso marrom, floração pendente).
+Regra (2026-12-21): 3 acertos de cultivo = 1 carta; o ataque de praga vem
+depois do bloco e NÃO conta nos 3 da próxima carta. Gabarito = todas as
+perguntas certas E todas as pragas resolvidas. O cupom de 15% (código
+DESAFIO15, criado na loja) só vale para quem gabaritar as DUAS fases, uma
+única vez. Artes da Coelogyne ainda são placeholders marcados
+(`public/assets/coelogyne-*.svg`, 7 por espécie) aguardando a arte real.
+Status: correção + fase 2 prontas localmente, NÃO publicadas — aguardando
+o Felipão ver antes do deploy.
 
 > Esta é a versão pública, com login, progresso salvo no servidor e ranking
 > compartilhado. A versão de teste que roda dentro do Muse não tem link
@@ -46,10 +51,11 @@ Variáveis de ambiente:
 - **Login:** nome completo + celular (WhatsApp com DDD) + senha. O celular
   aceita 8 ou 9 dígitos depois do DDD e é normalizado sozinho (acrescenta
   o 9 quando falta). Sem código de verificação.
-- **Partida:** 20 passos — 5 blocos de 3 perguntas, com um ataque de praga
-  entre cada bloco e o fungo no final. A cada 3 acertos desbloqueia uma
-  carta, na ordem: Helen Brown, Sweet Anniversary, Irene Finney, Pastoral
-  Innocence, Chia Lin. Quem erra vê a resposta certa e a explicação.
+- **Partida:** blocos de 3 perguntas de cultivo com um ataque de praga
+  depois de cada bloco. A cada 3 acertos DE CULTIVO desbloqueia uma carta
+  (a praga não conta); fase 1 na ordem Helen Brown, Sweet Anniversary,
+  Irene Finney, Pastoral Innocence, Chia Lin; fase 2 começando pela
+  Coelogyne escolhida. Quem erra vê a resposta certa e a explicação.
 - **Ataques de praga:** a tela mostra só "Ataque de praga!" e os sintomas.
   O nome da praga nunca aparece antes da resposta — só na explicação
   depois de responder. Ordem: cochonilha, pulgão, lesma, ácaro (pegadinha:
@@ -59,10 +65,10 @@ Variáveis de ambiente:
   abre em flor no 5. A flor tem a cor da planta escolhida (Pastoral branca,
   Chia Lin vermelha, Sweet Anniversary rosa forte, Irene Finney rosa claro,
   Helen Brown verde).
-- **Pontos:** acerto +10, carta desbloqueada +20, completar as 5 cartas +50,
+- **Pontos:** acerto +10 (pergunta ou praga), carta desbloqueada +20, completar as cartas da fase +50,
   florescer +100. Cronômetro de tempo decorrido (não é contagem regressiva).
-- **Ranking:** todos os jogadores, por acertos e, empatando, pelo menor
-  tempo. Botão "Ver o ranking" na tela inicial e na tela de resultado.
+- **Ranking:** fase 1, por pontos e, empatando, pelo menor tempo;
+  acertos exibidos em perguntas de cultivo (X/15). Botão "Ver o ranking" na tela inicial e na tela de resultado.
   O ranking é contínuo: não tem prazo nem temporada, nunca zera, e o
   reinício do servidor não apaga nada — em produção o banco é o Postgres
   externo (Supabase), então os dados sobrevivem a reinícios e deploys.
@@ -78,8 +84,7 @@ Variáveis de ambiente:
 - **Jogar de novo:** pode jogar de novo quando quiser, quantas vezes
   quiser — até quem já fez 100%. O ranking mostra só a melhor partida
   de cada jogador, então jogar de novo não duplica ninguém no ranking.
-  O cupom de 15% vale só no primeiro gabarito: gabaritar de novo não
-  dá outro cupom.
+  O cupom DESAFIO15 (15%) só vale gabaritando as duas fases, uma vez.
 
 ## Publicar (hospedagem)
 
@@ -172,7 +177,7 @@ node test/postgres.js   # a mesma verificação, contra um Postgres (DATABASE_UR
 ```
 
 O teste sobe o servidor num banco temporário, cadastra duas jogadoras,
-joga uma partida perfeita (20/20, 450 pontos), confere as cartas, a
+joga uma partida perfeita (15 perguntas + 5 pragas, 450 pontos) e a fase 2, confere as cartas, a
 mascote florida, o ranking, a regra de não jogar de novo e o texto de
 indicar amigos — e apaga tudo depois. Não toca no banco real.
 
@@ -181,7 +186,7 @@ indicar amigos — e apaga tudo depois. Não toca no banco real.
 ```
 server.js            servidor (Node puro; o banco é o SQLite local ou o
                      Postgres, conforme DATABASE_URL)
-data.js              plantas, 15 perguntas, 5 pragas, pontos
+data.js              plantas, perguntas/pragas das 2 fases, pontos, cupom
 db.js                escolhe o backend: Postgres (DATABASE_URL) ou SQLite
 db-sqlite.js         banco SQLite local: jogadores, sessões, partidas, respostas
 db-pg.js             banco Postgres (Neon/Supabase): mesmas tabelas e regras
