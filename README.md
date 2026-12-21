@@ -1,10 +1,14 @@
 # Desafio Mais Orquídeas — versão pública
 
 Jogo de cartas de cultivo de orquídeas para os clientes da Mais Orquídeas.
-Fase 1 (Cattleyas): 15 perguntas de cultivo + 5 ataques de praga, 5 cartas.
+Fase 1 (Cattleyas): banco de 30 perguntas de cultivo (6 por planta),
+sorteia 15 por partida sem repetir + 5 ataques de praga, 5 cartas.
 Fase 2 (Coelogyne — cristata, ochroleuca, intermedia, flaccida; o jogador
-escolhe a inicial): 12 perguntas + 4 ataques, 4 cartas, segundo vaso no
+escolhe a inicial): banco de 24 perguntas de Coelogyne (6 por espécie),
+sorteia 12 por partida sem repetir + 4 ataques, 4 cartas, segundo vaso no
 orquidário (2x mais água que a Cattleya, vaso marrom, floração pendente).
+Cada partida vê perguntas diferentes (sorteio determinístico pelo id da
+partida, em data.js buildSteps/drawQuestions).
 Regra (2026-12-21): 3 acertos de cultivo = 1 carta; o ataque de praga vem
 depois do bloco e NÃO conta nos 3 da próxima carta. Gabarito = todas as
 perguntas certas E todas as pragas resolvidas. O cupom de 15% (código
@@ -14,8 +18,11 @@ mundo (decisão 2026-12-21), sem trava das cartas da Fase 1. Depois de 25/12 a e
 sozinha (`COUPON_UNTIL` em data.js / ambiente; `off` desliga na hora) sem
 apagar a lógica de gabarito. Artes da Coelogyne criadas em 2026-12-21 (`public/assets/coelogyne-*.png`,
 7 por espécie, vaso marrom, floração pendente).
-Status: correção + fase 2 prontas localmente, NÃO publicadas — aguardando
-o Felipão ver antes do deploy.
+Status: PUBLICADO em 2026-12-21 com autorização do Felipão (push no
+GitHub + deploy automático Vercel em jogo-orquideas.vercel.app, embutido
+em maisorquideas.com.br/desafio-mais-orquideas). Recuperação de senha por
+e-mail segue pendente (Resend) e a semente dourada foi mantida, por
+decisão dele.
 
 > Esta é a versão pública, com login, progresso salvo no servidor e ranking
 > compartilhado. A versão de teste que roda dentro do Muse não tem link
