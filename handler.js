@@ -297,11 +297,14 @@ function mascotStage(player, activeRun, phase = 1) {
 }
 function phaseOfRun(run) { return (run && run.phase) || 1; }
 function stepsForRun(run, player) {
-  return buildSteps(phaseOfRun(run), player && player.phase2_plant_id);
+  // Sorteio das perguntas pela semente da partida (run.id): cada partida
+  // vê perguntas diferentes do banco, sem repetir dentro da partida.
+  return buildSteps(phaseOfRun(run), player && player.phase2_plant_id, run && run.id);
 }
 function phaseTotals(phase) {
   const ph = PHASES[phase];
-  return { totalQuiz: ph.questions.length, totalPests: ph.pests.length };
+  // Total da PARTIDA (sorteadas), não do banco: gabarito = 15/15 ou 12/12.
+  return { totalQuiz: ph.quizPerRun, totalPests: ph.pests.length };
 }
 
 async function authPlayer(req) {

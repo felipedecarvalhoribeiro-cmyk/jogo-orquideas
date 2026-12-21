@@ -219,6 +219,113 @@ const QUESTIONS = [
     correct: 0,
     explanation: 'O que importa é drenagem e ventilação na raiz. Barro seca mais rápido, plástico segura mais umidade.',
   },
+  // Banco ampliado (Felipão, 2026-12-21): +15 perguntas, 3 por planta.
+  // Cada partida sorteia 3 das 6 de cada bloco, sem repetir.
+  {
+    id: 'q16', block: 1, plantId: 'helen',
+    question: 'A folha da Cattleya está verde bem escuro e a planta não floresce. O que isso indica?',
+    options: ['Luz de menos: ela precisa de mais claridade', 'Luz demais: ela precisa de mais sombra', 'Adubo demais: tem que parar de adubar', 'Água demais: tem que regar menos'],
+    correct: 0,
+    explanation: 'Folha verde-claro é sinal de luz boa. Verde muito escuro costuma ser falta de luz — e sem luz ela não floresce.',
+  },
+  {
+    id: 'q17', block: 1, plantId: 'helen',
+    question: 'Qual o melhor horário para regar a Cattleya?',
+    options: ['À noite, para a água durar até o outro dia', 'De manhã, para a planta secar durante o dia', 'No sol forte do meio-dia, para evaporar rápido', 'Tanto faz, horário não influencia em nada'],
+    correct: 1,
+    explanation: 'Rega de manhã: a folha e o broto secam durante o dia. Molhada à noite, a planta fica propensa a fungo.',
+  },
+  {
+    id: 'q18', block: 1, plantId: 'helen',
+    question: 'Para que serve aquela capinha prateada da raiz, o velame?',
+    options: ['Só enfeite, não serve para nada', 'Atrair inseto para polinizar', 'Absorver água rápido quando chove ou rega', 'Segurar a planta no vaso, como cola'],
+    correct: 2,
+    explanation: 'O velame é uma esponja: absorve a água rapidinho e depois precisa de ar. Por isso a raiz não pode ficar encharcada.',
+  },
+  {
+    id: 'q19', block: 2, plantId: 'sweet',
+    question: 'Por que lavar o substrato com água pura de vez em quando?',
+    options: ['Para tirar o excesso de sais do adubo acumulado', 'Para deixar o substrato mais pesado', 'Para a planta florescer mais rápido', 'Não precisa, isso só gasta água'],
+    correct: 0,
+    explanation: 'O adubo acumula sal no substrato e queima a ponta da raiz. Uma lavagem com água pura por mês resolve.',
+  },
+  {
+    id: 'q20', block: 2, plantId: 'sweet',
+    question: 'No inverno, com a planta sem crescer, como fica o adubo?',
+    options: ['Aumenta, para ela aguentar o frio', 'Continua igual, toda semana', 'Diminui bem ou pausa até voltar a crescer', 'Troca por adubo forte, de uma vez só'],
+    correct: 2,
+    explanation: 'Sem crescimento, quase sem adubo. Adubo volta quando o broto novo começar a crescer.',
+  },
+  {
+    id: 'q21', block: 2, plantId: 'sweet',
+    question: 'No replante, qual tamanho de vaso escolher?',
+    options: ['O maior possível, para nunca mais mexer', 'Um que caiba uns dois anos de crescimento', 'O menor possível, bem apertado', 'Tanto faz, tamanho não influencia'],
+    correct: 1,
+    explanation: 'Vaso gigante segura umidade demais e apodrece a raiz. O certo é espaço para uns dois anos de broto novo.',
+  },
+  {
+    id: 'q22', block: 3, plantId: 'irene',
+    question: 'Para que serve o vento/ventilação no cultivo da Cattleya?',
+    options: ['Só para refrescar quem cuida', 'Para secar a planta até murchar', 'Para evitar fungo e doença na folha molhada', 'Não serve, orquídea gosta de ar parado'],
+    correct: 2,
+    explanation: 'Ar circulando seca a folha e evita fungo. Umidade alta com ar parado é doença na certa.',
+  },
+  {
+    id: 'q23', block: 3, plantId: 'irene',
+    question: 'A noite precisa ser como, comparada com o dia?',
+    options: ['Mais quente que o dia', 'Igualzinha ao dia, sem diferença', 'Um pouco mais fresca que o dia', 'Gelada, perto de zero grau'],
+    correct: 2,
+    explanation: 'Uma queda de temperatura à noite ajuda a Cattleya a crescer e a formar botão.',
+  },
+  {
+    id: 'q24', block: 3, plantId: 'irene',
+    question: 'O pseudobulbo novo está murcho mesmo regando. O que investigar?',
+    options: ['Se a raiz apodreceu e não absorve mais água', 'Se a flor está pesada demais', 'Se o vaso é de barro ou de plástico', 'Nada, pseudobulbo murcho é normal sempre'],
+    correct: 0,
+    explanation: 'Pseudobulbo murcho com rega em dia é sinal clássico de raiz ruim: a planta tem sede porque não consegue beber.',
+  },
+  {
+    id: 'q25', block: 4, plantId: 'pastoral',
+    question: 'A planta está com botão. Pode ficar girando o vaso todo dia?',
+    options: ['Pode, girar ajuda o botão a crescer reto', 'Melhor não: botão pode entortar ou abortar', 'Deve girar, senão a flor nasce torta', 'Tanto faz, botão não sente nada'],
+    correct: 1,
+    explanation: 'Botão procura a luz. Girando o vaso toda hora, ele entorta e pode até abortar. Deixa quieto até abrir.',
+  },
+  {
+    id: 'q26', block: 4, plantId: 'pastoral',
+    question: 'Água muito gelada na rega faz mal?',
+    options: ['Não, água gelada refresca a planta', 'Só faz mal se for água da torneira', 'Faz: água abaixo de uns 10°C pode machucar a planta', 'Faz bem, imita a chuva da montanha'],
+    correct: 2,
+    explanation: 'Cattleya é de clima quente: água gelada demais machuca raiz e folha. Água em temperatura ambiente é o certo.',
+  },
+  {
+    id: 'q27', block: 4, plantId: 'pastoral',
+    question: 'O substrato ficou velho, esfarelando e segurando água. O que acontece?',
+    options: ['Melhor ainda, segura mais umidade', 'Apodrece a raiz: é hora de replantar com substrato novo', 'Nada, substrato velho vira adubo', 'A planta floresce mais, de tão confortável'],
+    correct: 1,
+    explanation: 'Substrato velho compacta, não drena e sufoca a raiz. A cada 2 ou 3 anos, replante com substrato novo.',
+  },
+  {
+    id: 'q28', block: 5, plantId: 'chia',
+    question: 'Ao dividir a planta, como tem que estar a ferramenta de corte?',
+    options: ['Suja mesmo, terra não faz mal', 'Limpa e esterilizada, para não passar doença', 'Molhada, para deslizar melhor', 'Tanto faz, corte é corte'],
+    correct: 1,
+    explanation: 'Ferramenta suja passa vírus e fungo de uma planta para outra. Esteriliza antes de cada corte.',
+  },
+  {
+    id: 'q29', block: 5, plantId: 'chia',
+    question: 'O pseudobulbo velho perdeu a folha. Corta fora?',
+    options: ['Corta, ele não serve mais para nada', 'Deixa: ele ainda guarda reserva para a planta', 'Corta só metade dele', 'Arranca e planta separado, que vira muda'],
+    correct: 1,
+    explanation: 'Mesmo sem folha, o bulbo velho é reserva de água e alimento. Só tira se estiver podre ou seco de vez.',
+  },
+  {
+    id: 'q30', block: 5, plantId: 'chia',
+    question: 'A espata secou e ficou marrom. Já era a floração?',
+    options: ['Já era, pode cortar a espata seca', 'Nem sempre: o botão pode sair da espata seca', 'Sim, espata seca é sinal de planta morta', 'Tem que regar a espata para ela reviver'],
+    correct: 1,
+    explanation: 'Muita Cattleya descansa e o botão sai depois, furando a espata seca. Não corta antes da hora.',
+  },
 ];
 
 // Ataques de praga — os textos abaixo são internos do servidor. O campo
@@ -262,18 +369,17 @@ const PESTS = [
   },
 ];
 
-// Sequência de 20 passos: bloco de 3 perguntas, ataque de praga, e assim por
-// diante; o fungo é o ataque final, depois do último bloco, antes de florescer.
+// Sequência de 20 passos por partida: bloco de 3 perguntas SORTEADAS do
+// banco (6 por planta na fase 1, 6 por espécie na fase 2 — Felipão,
+// 2026-12-21: cada vez que jogar, perguntas diferentes), ataque de praga,
+// e assim por diante; o fungo é o ataque final, depois do último bloco.
 // REGRA (Felipão, 2026-12-21): 3 acertos de CULTIVO = 1 carta; o ataque de
 // praga vem depois do bloco e NÃO conta nos 3 da próxima carta.
-const STEPS = [];
-for (let block = 1; block <= 5; block++) {
-  for (const q of QUESTIONS.filter((x) => x.block === block)) {
-    STEPS.push({ kind: 'quiz', ref: q.id });
-  }
-  const pest = PESTS.find((p) => p.afterBlock === block);
-  STEPS.push({ kind: 'pest', ref: pest.id });
-}
+// O sorteio é determinístico pelo id da partida (mesma partida, mesmas
+// perguntas, em qualquer instância, sem guardar nada no banco) e sem
+// repetição dentro da partida. STEPS é só o sorteio da semente 0, para
+// compatibilidade; partida de verdade usa buildSteps(phase, plant, runId).
+const STEPS = buildSteps(1, null, 0);
 
 // ---------- Fase 2: Coelogyne (Felipão, 2026-12-21) ----------
 // 4 espécies, jogador escolhe uma para começar (ela é a 1ª carta e o vaso
@@ -367,6 +473,68 @@ const PHASE2_QUESTIONS = [
     options: ['Até o pseudobulbo murchar bem', 'Zero água por meses, sem olhar', 'Só o suficiente para o pseudobulbo não murchar', 'Manter encharcada, igual ao verão'],
     correct: 2,
     explanation: 'Repouso não é abandono: pouca água, só para o pseudobulbo — a reserva da planta — não murchar.' },
+  // Banco ampliado (Felipão, 2026-12-21): +12 perguntas de Coelogyne,
+  // 3 por espécie. Cada partida sorteia 3 das 6 de cada espécie.
+  { id: 'c13', block: 1, plantId: 'cristata',
+    question: 'Vaso cheio de pseudobulbos de cristata significa o quê?',
+    options: ['Hora de dividir, senão ela morre', 'Mais pseudobulbos maduros, mais cachos de flor', 'Falta de espaço, ela para de florir', 'Excesso de adubo acumulado'],
+    correct: 1,
+    explanation: 'A cristata floresce dos pseudobulbos maduros: touceira cheia e bem cuidada rende vários cachos pendentes.' },
+  { id: 'c14', block: 1, plantId: 'cristata',
+    question: 'Qual o melhor momento de replantar a cristata?',
+    options: ['No meio do repouso de inverno', 'Com o cacho aberto, cheia de flor', 'Logo depois da floração, quando o broto novo aparece', 'Todo ano, na mesma data, sem olhar a planta'],
+    correct: 2,
+    explanation: 'Depois de florir, com broto e raiz nova saindo, ela se recupera rápido do replante.' },
+  { id: 'c15', block: 1, plantId: 'cristata',
+    question: 'Pode deixar o vaso da Coelogyne dentro de um prato com água?',
+    options: ['Pode, ela bebe o dobro mesmo', 'Não: água parada apodrece a raiz', 'Pode só no inverno, no repouso', 'Deve, para manter a umidade alta'],
+    correct: 1,
+    explanation: 'Ela quer umidade, não encharcamento: rega bem, deixa escorrer e nada de prato com água parada.' },
+  { id: 'c16', block: 2, plantId: 'ochroleuca',
+    question: 'Ao plantar a Coelogyne no vaso, onde deixar espaço livre?',
+    options: ['Atrás dos pseudobulbos velhos', 'Na frente, para onde o rizoma vai andar', 'Embaixo, enterrando os pseudobulbos', 'Não precisa deixar espaço nenhum'],
+    correct: 1,
+    explanation: 'Os pseudobulbos velhos vão encostados na borda e o espaço livre fica na frente, para os brotos novos.' },
+  { id: 'c17', block: 2, plantId: 'ochroleuca',
+    question: 'A folha fina da Coelogyne ficou com mancha clara e seca. Causa provável?',
+    options: ['Sol forte direto queimando a folha', 'Falta de adubo no substrato', 'Umidade alta demais no ar', 'Vaso largo demais para ela'],
+    correct: 0,
+    explanation: 'Folha fina queima fácil: claridade forte sim, sol direto forte não.' },
+  { id: 'c18', block: 2, plantId: 'ochroleuca',
+    question: 'Como são os pseudobulbos da Coelogyne?',
+    options: ['Compridos e finos, igual cana', 'Redondinhos, em forma de ovo, agrupados', 'Enterrados, ninguém vê', 'Ela não tem pseudobulbo'],
+    correct: 1,
+    explanation: 'Pseudobulbo oval agrupado é a cara da Coelogyne — é ali que ela guarda água e alimento.' },
+  { id: 'c19', block: 3, plantId: 'intermedia',
+    question: 'Onde a Coelogyne fica melhor para mostrar a floração?',
+    options: ['No chão, encostada na parede', 'Em lugar alto ou pendurada, com o cacho caindo livre', 'Dentro de um vaso fundo, escondida', 'Deitada de lado, para o cacho não cair'],
+    correct: 1,
+    explanation: 'O cacho é pendente: em lugar alto ou cesta pendurada, a cascata de flores cai livre e aparece inteira.' },
+  { id: 'c20', block: 3, plantId: 'intermedia',
+    question: 'Ponta da folha da Coelogyne secando pode ser sinal de quê?',
+    options: ['Sal de adubo acumulado ou falta de umidade', 'Excesso de luz indireta', 'Vaso marrom esquentando', 'É normal, folha sempre seca a ponta'],
+    correct: 0,
+    explanation: 'Ponta seca denuncia sal acumulado e ar seco. Lava o substrato com água pura e sobe a umidade do ar.' },
+  { id: 'c21', block: 3, plantId: 'intermedia',
+    question: 'Pode borrifar água em cima do botão e da flor da Coelogyne?',
+    options: ['Pode, flor gosta de banho', 'Melhor não: molha a folha de manhã e mantém botão e flor secos', 'Deve, todo dia à noite', 'Só com água gelada'],
+    correct: 1,
+    explanation: 'Umidade no ar sim, água parada no botão e na flor não: mancha e apodrece. Borrifa de manhã, na folha.' },
+  { id: 'c22', block: 4, plantId: 'flaccida',
+    question: 'A flaccida forma o quê, com o tempo?',
+    options: ['Uma haste única e comprida', 'Uma touceira cheia de pseudobulbos', 'Uma raiz gigante fora do vaso', 'Um tronco, igual árvore'],
+    correct: 1,
+    explanation: 'Ela vai enchendo o vaso de pseudobulbos: touceira cheia é o que rende a cascata de florzinhas.' },
+  { id: 'c23', block: 4, plantId: 'flaccida',
+    question: 'Como reduzir a rega da Coelogyne chegando o inverno?',
+    options: ['Cortar de uma vez, zero água', 'Reduzir aos poucos, conforme o crescimento para', 'Aumentar, para ela aguentar o frio', 'Manter igual ao verão, sem mudar'],
+    correct: 1,
+    explanation: 'A redução é gradual: o broto amadurece, a rega cai aos poucos até o repouso fresco e quase seco.' },
+  { id: 'c24', block: 4, plantId: 'flaccida',
+    question: 'No repouso, a pontinha da folha nova começou a secar. E agora?',
+    options: ['Nada, repouso é sem água mesmo', 'Um pouco mais de água: ela está passando do ponto', 'Adubo forte, para compensar', 'Sol forte, para secar de vez'],
+    correct: 1,
+    explanation: 'Ponta de folha nova secando e pseudobulbo murchando demais no repouso pedem um pouco mais de água.' },
 ];
 
 // Ataques da fase 2: mesmas pragas/sintomas da fase 1 (nome só na
@@ -377,19 +545,36 @@ const PHASE2_PESTS = [PESTS[0], PESTS[1], PESTS[2], PESTS[4]].map((p, i) => ({
 
 const ALL_PLANTS = [...PLANTS, ...COELOGYNE_PLANTS];
 
-// Passos de uma fase. Fase 2: o bloco da espécie escolhida vem primeiro
-// (a 1ª carta é ela), os outros na ordem fixa. Cada bloco: 3 perguntas
-// de cultivo + 1 ataque de praga (que não conta para a carta).
-function buildSteps(phase, firstPlantId) {
-  if (phase !== 2) return STEPS;
-  const order = [firstPlantId, ...PHASE2_ORDER.filter((id) => id !== firstPlantId)]
-    .filter((id) => PHASE2_ORDER.includes(id));
+// Sorteio das perguntas de um bloco: 3 das 6 do banco da planta/espécie,
+// sem repetir, embaralhadas pela semente da partida (runId + fase + bloco).
+function drawQuestions(bank, plantId, phase, blockIndex, runId) {
+  const pool = bank.filter((x) => x.plantId === plantId);
+  const seed = (Math.imul((runId || 0) + 1, 2246822519)
+    + Math.imul(phase, 3266489917) + Math.imul(blockIndex + 1, 668265263)) >>> 0;
+  const rand = mulberry32(seed);
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  return shuffled.slice(0, 3);
+}
+
+// Passos de uma partida. Fase 2: o bloco da espécie escolhida vem primeiro
+// (a 1ª carta é ela), os outros na ordem fixa. Cada bloco: 3 perguntas de
+// cultivo sorteadas do banco + 1 ataque de praga (que não conta p/ carta).
+function buildSteps(phase, firstPlantId, runId = 0) {
+  const order = unlockOrderFor(phase, firstPlantId);
+  const bank = phase === 2 ? PHASE2_QUESTIONS : QUESTIONS;
+  const pests = phase === 2 ? PHASE2_PESTS : PESTS;
   const steps = [];
   order.forEach((plantId, idx) => {
-    for (const q of PHASE2_QUESTIONS.filter((x) => x.plantId === plantId)) {
+    for (const q of drawQuestions(bank, plantId, phase, idx, runId)) {
       steps.push({ kind: 'quiz', ref: q.id });
     }
-    steps.push({ kind: 'pest', ref: PHASE2_PESTS[idx].id });
+    steps.push({ kind: 'pest', ref: pests[idx].id });
   });
   return steps;
 }
@@ -400,9 +585,10 @@ function unlockOrderFor(phase, firstPlantId) {
     .filter((id) => PHASE2_ORDER.includes(id));
 }
 
+// questions = BANCO (30/24); por partida sorteiam-se quizPerRun (15/12).
 const PHASES = {
-  1: { id: 1, name: 'Cattleyas', plants: PLANTS, questions: QUESTIONS, pests: PESTS },
-  2: { id: 2, name: 'Coelogyne', plants: COELOGYNE_PLANTS, questions: PHASE2_QUESTIONS, pests: PHASE2_PESTS },
+  1: { id: 1, name: 'Cattleyas', plants: PLANTS, questions: QUESTIONS, pests: PESTS, quizPerRun: 15 },
+  2: { id: 2, name: 'Coelogyne', plants: COELOGYNE_PLANTS, questions: PHASE2_QUESTIONS, pests: PHASE2_PESTS, quizPerRun: 12 },
 };
 
 // Embaralhamento POR PARTIDA: a ordem das alternativas de cada passo é
@@ -477,6 +663,7 @@ module.exports = {
   COUPON_UNTIL,
   couponCodeFor,
   buildSteps,
+  drawQuestions,
   unlockOrderFor,
   UNLOCK_ORDER,
   QUESTIONS,

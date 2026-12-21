@@ -241,6 +241,16 @@ async function enterApp() {
 
 function renderMascotChoice(mode2 = 'mascot') {
   choiceMode = mode2;
+  // Fase 2 tem texto próprio de Coelogyne (Felipão, 2026-12-21), com
+  // título em fonte legível, sem caixa-alta decorativa.
+  const isPhase2 = choiceMode === 'phase2';
+  $('mascot-title').textContent = isPhase2
+    ? 'Escolha sua Coelogyne 🌿'
+    : 'Qual orquídea você quer no seu orquidário virtual? 🌸';
+  $('mascot-title').classList.toggle('readable-title', isPhase2);
+  $('mascot-intro').textContent = isPhase2
+    ? 'Na Fase 2 você cultiva uma Coelogyne: ela bebe o dobro de água da Cattleya, gosta de vaso marrom e floresce em cacho pendente, caindo em cascata. Escolha a espécie que vai morar no seu orquidário virtual — ela é a sua primeira carta da fase.'
+    : 'Ela vai morar no seu orquidário virtual e crescer com você: de semente até florir. A flor dela vai ter a cor da planta que você escolher.';
   const grid = $('mascot-grid');
   grid.innerHTML = '';
   pickedMascot = null;

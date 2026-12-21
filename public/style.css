@@ -71,6 +71,15 @@ h1 {
   transform: rotate(-1deg);
   box-shadow: 0 4px 0 rgba(13, 46, 69, 0.25);
 }
+/* Título legível (escolha da Coelogyne, Felipão 2026-12-21): Archivo
+   grossa, sem caixa-alta decorativa nem rotação. */
+h1.readable-title {
+  font-family: 'Archivo', Arial, sans-serif;
+  font-weight: 800;
+  text-transform: none;
+  letter-spacing: 0;
+  transform: none;
+}
 h2 {
   font-family: 'Anton', 'Archivo', Arial, sans-serif;
   font-weight: 400;

@@ -202,14 +202,15 @@ async function waitReady() {
     // A ordem das alternativas é embaralhada por partida: a certa de cada
     // passo é o índice embaralhado, calculado para o id desta partida.
     const runIdA = start.json.runId;
+    const stepsA = DATA.buildSteps(1, null, runIdA);
     const correctIdx = (step, i) => {
       const it = step.kind === 'quiz'
         ? DATA.QUESTIONS.find((q) => q.id === step.ref)
         : DATA.PESTS.find((p) => p.id === step.ref);
       return DATA.presentedOptions(it, runIdA, i).correctIndex;
     };
-    for (let i = 0; i < DATA.STEPS.length; i++) {
-      const step = DATA.STEPS[i];
+    for (let i = 0; i < stepsA.length; i++) {
+      const step = stepsA[i];
       last = await req('POST', '/api/run/answer', { optionIndex: correctIdx(step, i), elapsedSeconds: 30 + i * 3 }, tokenA);
       if (last.status !== 200) { check(`resposta ${i + 1}`, false, JSON.stringify(last.json)); break; }
       if (last.json.unlockedCard) seenUnlocks.push(last.json.unlockedCard.id);
@@ -248,8 +249,9 @@ async function waitReady() {
     check('gabarito só da fase 1 NÃO ganha cupom ainda', last.json.finished && last.json.finished.prize === false, JSON.stringify(last.json.finished));
     let last2 = null;
     const runIdReplay = replay.json.runId;
-    for (let i = 0; i < DATA.STEPS.length; i++) {
-      const step = DATA.STEPS[i];
+    const stepsReplay = DATA.buildSteps(1, null, runIdReplay);
+    for (let i = 0; i < stepsReplay.length; i++) {
+      const step = stepsReplay[i];
       const item = step.kind === 'quiz'
         ? DATA.QUESTIONS.find((q) => q.id === step.ref)
         : DATA.PESTS.find((p) => p.id === step.ref);
@@ -283,8 +285,9 @@ async function waitReady() {
     // Terminar uma partida ganha um vaso novo.
     const start3 = await req('POST', '/api/run/start', {}, tokenA);
     let last3 = null;
-    for (let i = 0; i < DATA.STEPS.length; i++) {
-      const step = DATA.STEPS[i];
+    const steps3 = DATA.buildSteps(1, null, start3.json.runId);
+    for (let i = 0; i < steps3.length; i++) {
+      const step = steps3[i];
       const item = step.kind === 'quiz'
         ? DATA.QUESTIONS.find((q) => q.id === step.ref)
         : DATA.PESTS.find((p) => p.id === step.ref);
@@ -299,9 +302,11 @@ async function waitReady() {
     console.log('== Resposta errada ensina ==');
     await req('POST', '/api/mascot', { plantId: 'helen' }, tokenB);
     const startB = await req('POST', '/api/run/start', {}, tokenB);
-    const wrongIdx = (DATA.presentedOptions(DATA.QUESTIONS[0], startB.json.runId, 0).correctIndex + 1) % 4;
+    const stepsB = DATA.buildSteps(1, null, startB.json.runId);
+    const firstQB = DATA.QUESTIONS.find((q) => q.id === stepsB[0].ref);
+    const wrongIdx = (DATA.presentedOptions(firstQB, startB.json.runId, 0).correctIndex + 1) % 4;
     const wrong = await req('POST', '/api/run/answer', { optionIndex: wrongIdx, elapsedSeconds: 12 }, tokenB);
-    check('resposta errada: 0 pontos e explicação', wrong.json.correct === false && wrong.json.points === 0 && wrong.json.explanation === DATA.QUESTIONS[0].explanation, JSON.stringify(wrong.json));
+    check('resposta errada: 0 pontos e explicação', wrong.json.correct === false && wrong.json.points === 0 && wrong.json.explanation === firstQB.explanation, JSON.stringify(wrong.json));
 
     console.log('== Revisão das erradas no resultado ==');
     // A jogadora B já errou a pergunta 1. Erra também o ataque p1 (passo 3)
@@ -315,8 +320,8 @@ async function waitReady() {
       return DATA.presentedOptions(item, runIdB, i).correctIndex;
     };
     let lastB = null;
-    for (let i = 1; i < DATA.STEPS.length; i++) {
-      const step = DATA.STEPS[i];
+    for (let i = 1; i < stepsB.length; i++) {
+      const step = stepsB[i];
       const ci = correctIdxB(step, i);
       const oi = wrongStepsB.includes(i) ? (ci + 1) % 4 : ci;
       lastB = await req('POST', '/api/run/answer', { optionIndex: oi, elapsedSeconds: 10 + i }, tokenB);
@@ -326,13 +331,13 @@ async function waitReady() {
     check('partida B terminada (13/15 perguntas, 4/5 pragas, 250 pts)', lastB.json.finished && lastB.json.finished.quizCorrect === 13 && lastB.json.finished.pestCorrect === 4 && lastB.json.finished.points === 250, JSON.stringify(lastB.json.finished));
     const wrongB = lastB.json.finished && lastB.json.finished.wrongAnswers;
     check('resultado traz as 3 erradas', Array.isArray(wrongB) && wrongB.length === 3, JSON.stringify(wrongB));
-    const q1 = DATA.QUESTIONS[0];
+    const q1 = firstQB;
     const p1 = DATA.PESTS[0];
-    const q10 = DATA.QUESTIONS[9];
+    const q10 = DATA.QUESTIONS.find((q) => q.id === stepsB[12].ref);
     const presentedQ1 = DATA.presentedOptions(q1, runIdB, 0);
     check('errada 1: pergunta, resposta dada, certa e explicação', wrongB && wrongB[0].kind === 'quiz' && wrongB[0].question === q1.question && wrongB[0].yourAnswer === presentedQ1.options[(presentedQ1.correctIndex + 1) % 4] && wrongB[0].correctAnswer === presentedQ1.options[presentedQ1.correctIndex] && wrongB[0].explanation === q1.explanation, JSON.stringify(wrongB && wrongB[0]));
     check('errada 2: ataque mostra só o sintoma, explicação revela a praga', wrongB && wrongB[1].kind === 'pest' && wrongB[1].question === p1.question && wrongB[1].explanation === p1.explanation, JSON.stringify(wrongB && wrongB[1]));
-    check('errada 3: pergunta 10', wrongB && wrongB[2].question === q10.question, JSON.stringify(wrongB && wrongB[2]));
+    check('errada 3: pergunta sorteada do passo 12', wrongB && wrongB[2].question === q10.question, JSON.stringify(wrongB && wrongB[2]));
     const meB = await req('GET', '/api/me', null, tokenB);
     check('depois de atualizar, /api/me traz o último resultado com as erradas', meB.json && meB.json.lastResult && meB.json.lastResult.correctCount === 13 && meB.json.lastResult.points === 250 && Array.isArray(meB.json.lastResult.wrongAnswers) && meB.json.lastResult.wrongAnswers.length === 3, JSON.stringify(meB.json && meB.json.lastResult));
 
@@ -460,8 +465,9 @@ async function waitReady() {
     await req('POST', '/api/mascot', { plantId: 'helen' }, tokenC);
     const startC = await req('POST', '/api/run/start', {}, tokenC);
     check('partida C iniciada', startC.status === 200 && startC.json.stepIndex === 0, JSON.stringify(startC.json));
+    const stepsC = DATA.buildSteps(1, null, startC.json.runId);
     for (let i = 0; i < 2; i++) {
-      const step = DATA.STEPS[i];
+      const step = stepsC[i];
       const item = DATA.QUESTIONS.find((q) => q.id === step.ref);
       const ci = DATA.presentedOptions(item, startC.json.runId, i).correctIndex;
       const a = await req('POST', '/api/run/answer', { optionIndex: ci, elapsedSeconds: 5 + i }, tokenC);
@@ -486,8 +492,9 @@ async function waitReady() {
     check('primeira abertura: sem aviso (sem posição anterior)', meB1.json && meB1.json.overtake === null && meB1.json.ranking && meB1.json.ranking.rank === 2, JSON.stringify(meB1.json && { overtake: meB1.json.overtake, ranking: meB1.json.ranking }));
     // A jogadora C termina uma partida perfeita (450 pts) e passa a B.
     let lastC = null;
-    for (let i = 0; i < DATA.STEPS.length; i++) {
-      const step = DATA.STEPS[i];
+    const stepsC2 = DATA.buildSteps(1, null, startC2.json.runId);
+    for (let i = 0; i < stepsC2.length; i++) {
+      const step = stepsC2[i];
       const item = step.kind === 'quiz'
         ? DATA.QUESTIONS.find((q) => q.id === step.ref)
         : DATA.PESTS.find((p) => p.id === step.ref);
@@ -503,8 +510,9 @@ async function waitReady() {
     // Melhorar a posição não mostra aviso.
     const startB2 = await req('POST', '/api/run/start', {}, tokenB);
     let lastB2 = null;
-    for (let i = 0; i < DATA.STEPS.length; i++) {
-      const step = DATA.STEPS[i];
+    const stepsB2 = DATA.buildSteps(1, null, startB2.json.runId);
+    for (let i = 0; i < stepsB2.length; i++) {
+      const step = stepsB2[i];
       const item = step.kind === 'quiz'
         ? DATA.QUESTIONS.find((q) => q.id === step.ref)
         : DATA.PESTS.find((p) => p.id === step.ref);
@@ -613,7 +621,7 @@ async function waitReady() {
     const run2 = await req('GET', '/api/run', null, tokenA);
     check('fase 2: 16 passos (12 perguntas + 4 pragas)', run2.json && run2.json.totalSteps === 16 && run2.json.totalQuiz === 12 && run2.json.totalPests === 4, JSON.stringify(run2.json));
     check('fase 2 começa pelo bloco da escolhida (flaccida)', run2.json && run2.json.steps[0].plantId === 'flaccida', JSON.stringify(run2.json && run2.json.steps[0]));
-    const steps2 = DATA.buildSteps(2, 'flaccida');
+    const steps2 = DATA.buildSteps(2, 'flaccida', start2.json.runId);
     const unlocks2 = [];
     let lastP2 = null;
     for (let i = 0; i < steps2.length; i++) {
@@ -649,7 +657,7 @@ async function waitReady() {
     check('jogadora nova escolhe Coelogyne sem ter cartas da fase 1', chooseG.status === 200 && chooseG.json.phase2PlantId === 'cristata', JSON.stringify(chooseG.json));
     const startG = await req('POST', '/api/run/start', { phase: 2 }, tokenG);
     check('jogadora nova inicia partida da fase 2 direto', startG.status === 200 && startG.json.phase === 2, JSON.stringify(startG.json));
-    const stepsG = DATA.buildSteps(2, 'cristata');
+    const stepsG = DATA.buildSteps(2, 'cristata', startG.json.runId);
     let lastG = null;
     for (let i = 0; i < stepsG.length; i++) {
       const st = stepsG[i];
@@ -678,15 +686,41 @@ async function waitReady() {
     const careF2 = await req('POST', '/api/garden/water', {}, tokenF);
     check('cuidado em excesso (água >100%) tira -5% aos poucos (82 → 77)', careF2.json.garden.flowerProgress === 77, JSON.stringify(careF2.json.garden));
     const startF = await req('POST', '/api/run/start', { phase: 1 }, tokenF);
-    const wrongF = (DATA.presentedOptions(DATA.QUESTIONS[0], startF.json.runId, 0).correctIndex + 1) % 4;
+    const stepsF = DATA.buildSteps(1, null, startF.json.runId);
+    const firstQF = DATA.QUESTIONS.find((q) => q.id === stepsF[0].ref);
+    const wrongF = (DATA.presentedOptions(firstQF, startF.json.runId, 0).correctIndex + 1) % 4;
     await req('POST', '/api/run/answer', { optionIndex: wrongF, elapsedSeconds: 10 }, tokenF);
     const meF2 = await req('GET', '/api/me', null, tokenF);
     check('resposta errada tira -5% da floração (77 → 72, sem zerar)', meF2.json.garden.flowerProgress === 72, JSON.stringify(meF2.json.garden));
-    const ciF = DATA.presentedOptions(DATA.QUESTIONS[1], startF.json.runId, 1).correctIndex;
+    const ciF = DATA.presentedOptions(DATA.QUESTIONS.find((q) => q.id === stepsF[1].ref), startF.json.runId, 1).correctIndex;
     await req('POST', '/api/run/answer', { optionIndex: ciF, elapsedSeconds: 12 }, tokenF);
     const meF3 = await req('GET', '/api/me', null, tokenF);
     check('acerto soma +1% na floração (72 → 73)', meF3.json.garden.flowerProgress === 73, JSON.stringify(meF3.json.garden));
     check('app.js mostra barra de floração no detalhe ao clicar (não na bancada)', appJs2.text.includes('flowerBarHTML(g)') && !appJs2.text.includes('bench-flower') && appJs2.text.includes('Floração em ~'));
+
+    console.log('== Banco de perguntas e sorteio por partida (Felipão, 2026-12-21) ==');
+    check('banco fase 1: 30 perguntas (15 + 15 novas), 6 por planta',
+      DATA.QUESTIONS.length === 30 && DATA.UNLOCK_ORDER.every((id) => DATA.QUESTIONS.filter((q) => q.plantId === id).length === 6));
+    check('banco fase 2: 24 perguntas de Coelogyne (12 + 12 novas), 6 por espécie',
+      DATA.PHASE2_QUESTIONS.length === 24 && DATA.PHASE2_ORDER.every((id) => DATA.PHASE2_QUESTIONS.filter((q) => q.plantId === id).length === 6));
+    check('perguntas novas com 4 alternativas, certa válida e explicação',
+      [...DATA.QUESTIONS, ...DATA.PHASE2_QUESTIONS].every((q) => q.options.length === 4 && q.correct >= 0 && q.correct < 4 && q.explanation.length > 10));
+    const draws1 = [1, 2, 3, 4, 5].map((r) => DATA.buildSteps(1, null, r).filter((x) => x.kind === 'quiz').map((x) => x.ref));
+    check('sorteio fase 1: 15 por partida, sem repetir dentro da partida',
+      draws1.every((d) => d.length === 15 && new Set(d).size === 15));
+    check('sorteio fase 1: partidas diferentes veem perguntas diferentes',
+      new Set(draws1.map((d) => d.join(','))).size === draws1.length);
+    const draws2 = [1, 2, 3, 4, 5].map((r) => DATA.buildSteps(2, 'flaccida', r).filter((x) => x.kind === 'quiz').map((x) => x.ref));
+    check('sorteio fase 2: 12 por partida, sem repetir, partidas diferentes diferem',
+      draws2.every((d) => d.length === 12 && new Set(d).size === 12)
+      && new Set(draws2.map((d) => d.join(','))).size === draws2.length);
+    check('sorteio é determinístico (mesma partida, mesmas perguntas)',
+      JSON.stringify(DATA.buildSteps(1, null, 42)) === JSON.stringify(DATA.buildSteps(1, null, 42)));
+    const appJs4 = await req('GET', '/app.js');
+    check('tela de escolha da fase 2 com texto de Coelogyne e título legível',
+      appJs4.text.includes('Escolha sua Coelogyne') && appJs4.text.includes('dobro de água da Cattleya')
+      && appJs4.text.includes('cacho pendente') && appJs4.text.includes('readable-title')
+      && home.text.includes('id="mascot-title"') && home.text.includes('id="mascot-intro"'));
 
     console.log('== Indicar amigos ==');
     const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${cfg.json.baseUrl}`;
