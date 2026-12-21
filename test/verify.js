@@ -487,6 +487,46 @@ async function waitReady() {
     const startC2 = await req('POST', '/api/run/start', {}, tokenC);
     check('depois de desistir dá para começar uma partida nova', startC2.status === 200 && startC2.json.stepIndex === 0 && startC2.json.runId !== startC.json.runId, JSON.stringify(startC2.json));
 
+    console.log('== Trocar de fase sem bloqueio indevido (Felipão, 2026-12-21) ==');
+    const regTroca = await req('POST', '/api/auth/register', {
+      name: 'Davi Teste', phone: '(85) 98765-4321', password: 'teste123',
+    });
+    const tokenTroca = regTroca.json.token;
+    await req('POST', '/api/mascot', { plantId: 'chia' }, tokenTroca);
+    await req('POST', '/api/phase2/plant', { plantId: 'flaccida' }, tokenTroca);
+    // Partida zerada na Fase 1 (só tocou no mapinha) não bloqueia a Fase 2.
+    const startTroca1 = await req('POST', '/api/run/start', { phase: 1 }, tokenTroca);
+    check('partida D fase 1 zerada iniciada', startTroca1.status === 200 && startTroca1.json.stepIndex === 0, JSON.stringify(startTroca1.json));
+    const startTroca2 = await req('POST', '/api/run/start', { phase: 2 }, tokenTroca);
+    check('partida zerada na outra fase não bloqueia trocar (200)', startTroca2.status === 200 && startTroca2.json.phase === 2, JSON.stringify(startTroca2.json));
+    // Com progresso de verdade na Fase 2, trocar devolve 409 com código
+    // pra tela oferecer desistir ali mesmo.
+    const stepsTroca2 = DATA.buildSteps(2, 'flaccida', startTroca2.json.runId);
+    const itemTroca2 = stepsTroca2[0].kind === 'quiz'
+      ? DATA.PHASE2_QUESTIONS.find((q) => q.id === stepsTroca2[0].ref)
+      : DATA.PHASE2_PESTS.find((p) => p.id === stepsTroca2[0].ref);
+    await req('POST', '/api/run/answer', { optionIndex: DATA.presentedOptions(itemTroca2, startTroca2.json.runId, 0).correctIndex, elapsedSeconds: 5 }, tokenTroca);
+    const blockedTroca = await req('POST', '/api/run/start', { phase: 1 }, tokenTroca);
+    check('partida com progresso na outra fase: 409 active_run_other_phase', blockedTroca.status === 409 && blockedTroca.json.error === 'active_run_other_phase' && blockedTroca.json.activePhase === 2 && blockedTroca.json.stepIndex === 1, JSON.stringify(blockedTroca.json));
+    // Desistindo, joga a outra fase; terminando a Fase 1, a Fase 2 abre direto.
+    await req('POST', '/api/run/abandon', {}, tokenTroca);
+    const startTroca3 = await req('POST', '/api/run/start', { phase: 1 }, tokenTroca);
+    check('depois de desistir, fase 1 abre', startTroca3.status === 200 && startTroca3.json.phase === 1, JSON.stringify(startTroca3.json));
+    let lastTroca = null;
+    const stepsTroca3 = DATA.buildSteps(1, null, startTroca3.json.runId);
+    for (let i = 0; i < stepsTroca3.length; i++) {
+      const step = stepsTroca3[i];
+      const item = step.kind === 'quiz'
+        ? DATA.QUESTIONS.find((q) => q.id === step.ref)
+        : DATA.PESTS.find((p) => p.id === step.ref);
+      lastTroca = await req('POST', '/api/run/answer', { optionIndex: (DATA.presentedOptions(item, startTroca3.json.runId, i).correctIndex + 1) % 4, elapsedSeconds: 5 + i }, tokenTroca);
+      if (lastTroca.status !== 200) { check(`partida D resposta ${i + 1}`, false, JSON.stringify(lastTroca.json)); break; }
+    }
+    check('partida D fase 1 terminada', lastTroca.json.finished && lastTroca.json.finished.perfect === false, JSON.stringify(lastTroca.json.finished));
+    const startTroca4 = await req('POST', '/api/run/start', { phase: 2 }, tokenTroca);
+    check('terminou a fase 1 → joga a fase 2 direto (200)', startTroca4.status === 200 && startTroca4.json.phase === 2 && startTroca4.json.stepIndex === 0, JSON.stringify(startTroca4.json));
+    check('app.js oferece desistir ao trocar de fase', appJs2.text.includes('active_run_other_phase') && appJs2.text.includes('Desistir dela e jogar a Fase'));
+
     console.log('== Aviso de ultrapassagem no ranking ==');
     // A jogadora B está em 2º (250 pts). Abrir o jogo grava a posição vista.
     const meB1 = await req('GET', '/api/me', null, tokenB);

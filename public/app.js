@@ -28,7 +28,11 @@ async function api(path, opts = {}) {
   if (token) headers.Authorization = 'Bearer ' + token;
   const res = await fetch(path, { ...opts, headers });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Aconteceu um erro. Tente de novo.');
+  if (!res.ok) {
+    const err = new Error(data.message || data.error || 'Aconteceu um erro. Tente de novo.');
+    err.data = data;
+    throw err;
+  }
   return data;
 }
 
@@ -629,8 +633,19 @@ $('btn-rewards-back').onclick = () => renderHome();
 
 // Entrada das fases pelo mapinha (Felipão, 2026-12-21): sem botões
 // "Jogar Fase 1/2" no menu — a pessoa toca na parada da trilha.
-function openPhase(phase) {
+async function openPhase(phase) {
   playPhase = phase;
+  // Partida realmente em andamento na OUTRA fase: oferece desistir
+  // ali mesmo em vez de só alertar (Felipão, 2026-12-21). Partida
+  // zerada/terminada o servidor resolve sozinho, sem bloquear.
+  if (me.activeRun && me.activeRun.phase !== phase && me.activeRun.stepIndex > 0) {
+    const ok = confirm(`Você tem uma partida em andamento na Fase ${me.activeRun.phase} (pergunta ${me.activeRun.stepIndex + 1}). Desistir dela e jogar a Fase ${phase}?`);
+    if (!ok) return;
+    try {
+      await api('/api/run/abandon', { method: 'POST' });
+      me.activeRun = null;
+    } catch (ex) { alert(ex.message); return; }
+  }
   if (phase === 1) {
     if (me.activeRun) startGame();
     else show('screen-howto');
@@ -809,6 +824,17 @@ async function startGame() {
     await api('/api/run/start', { method: 'POST', body: JSON.stringify({ phase: playPhase }) });
     await loadRun();
   } catch (ex) {
+    // Partida em andamento na outra fase: oferece desistir ali mesmo.
+    if (ex.data && ex.data.error === 'active_run_other_phase') {
+      const ok = confirm(`Você tem uma partida em andamento na Fase ${ex.data.activePhase} (pergunta ${ex.data.stepIndex + 1} de ${ex.data.totalSteps}). Desistir dela e jogar a Fase ${playPhase}?`);
+      if (!ok) return;
+      try {
+        await api('/api/run/abandon', { method: 'POST' });
+        await api('/api/run/start', { method: 'POST', body: JSON.stringify({ phase: playPhase }) });
+        await loadRun();
+      } catch (ex2) { alert(ex2.message); }
+      return;
+    }
     alert(ex.message);
   }
 }

@@ -889,8 +889,40 @@ async function handleApi(req, res, pathname) {
       }
     }
     let run = await store.getActiveRun(player.id);
+    if (run) {
+      // Partida "em andamento" que na verdade já terminou (todas as
+      // respostas dadas, status não virou — legado) ou nem começou
+      // (0 respostas, criada só de tocar no mapinha) NÃO bloqueia
+      // trocar de fase (Felipão, 2026-12-21: terminou a Fase 1 e o
+      // jogo barrava a Fase 2). A terminada é fechada como finished;
+      // a zerada é abandonada em silêncio, sem nada a perder.
+      const runSteps = stepsForRun(run, player);
+      const runAnswers = await store.getRunAnswers(run.id);
+      if (runAnswers.length >= runSteps.length) {
+        const totals = phaseTotals(phaseOfRun(run));
+        const quizCorrect = run.quiz_correct ?? run.correct_count ?? 0;
+        const pestCorrect = run.pest_correct || 0;
+        const perfect = quizCorrect === totals.totalQuiz && pestCorrect === totals.totalPests;
+        await store.updateRun(run.id, {
+          status: 'finished',
+          finished_at: run.finished_at || new Date().toISOString(),
+          perfect: perfect ? 1 : 0,
+        });
+        run = null;
+      } else if (runAnswers.length === 0 && phaseOfRun(run) !== phase) {
+        await store.updateRun(run.id, { status: 'abandoned' });
+        run = null;
+      }
+    }
     if (run && phaseOfRun(run) !== phase) {
-      return sendJson(res, 400, { error: 'Termine ou desista da partida em andamento antes de trocar de fase.' });
+      const runAnswers = await store.getRunAnswers(run.id);
+      return sendJson(res, 409, {
+        error: 'active_run_other_phase',
+        message: 'Você tem uma partida em andamento na outra fase.',
+        activePhase: phaseOfRun(run),
+        stepIndex: runAnswers.length,
+        totalSteps: stepsForRun(run, player).length,
+      });
     }
     if (!run) run = await store.createRun(player.id, phase);
     const stepIndex = (await store.getRunAnswers(run.id)).length;
