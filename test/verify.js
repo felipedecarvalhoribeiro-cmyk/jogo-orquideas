@@ -752,8 +752,10 @@ async function waitReady() {
       && meExcess.json.garden.flowerProgress === 100 && meExcess.json.garden.flowerDaysLeft === 0,
       JSON.stringify(meExcess.json.garden) + ' stage=' + meExcess.json.stage + ' ' + meExcess.json.stageName);
     const careExcess = await req('POST', '/api/garden/water', {}, tokenOld);
-    check('regar em excesso não derruba barra/estágio da planta florida (segue 100%)',
-      careExcess.json.garden.flowerProgress === 100 && careExcess.json.garden.flowered === true
+    // Regra nova (ciclo da flor): excesso acelera a queda (-5 no tempo
+    // de flor), mas não rebaixa o estágio — segue Flor, murcha visual.
+    check('regar em excesso acelera a queda da flor (100 → 95) sem rebaixar o estágio',
+      careExcess.json.garden.flowerProgress === 95 && careExcess.json.garden.flowered === true
       && careExcess.json.garden.state === 'atrisk',
       JSON.stringify(careExcess.json.garden));
     // Flag restaurado e persistido: mesmo sem o gabarito no registro,
@@ -764,9 +766,84 @@ async function waitReady() {
       [new Date().toISOString(), new Date().toISOString(), regOld.json.player.id]);
     const meRestored = await req('GET', '/api/me', null, tokenOld);
     check('flag de florida restaurado/persistido: volta florida ao normalizar, estágio Flor',
-      meRestored.json.garden.state === 'flowered' && meRestored.json.garden.flowerProgress === 100
+      meRestored.json.garden.state === 'flowered' && meRestored.json.garden.flowerProgress === 95
       && meRestored.json.stage === 5,
       JSON.stringify(meRestored.json.garden) + ' stage=' + meRestored.json.stage);
+
+    console.log('== Ciclo da flor: tempo de flor, queda e recomeço (Felipão, 2026-12-21) ==');
+    // Conta do Felipão entrando no ciclo: florida legada (resting NULL,
+    // barra 100, âncora antiga) entra com tempo de flor cheio, sem
+    // perder a flor de imediato.
+    setGarden(`UPDATE players SET garden_resting = NULL, garden_flowered = 1,
+      garden_flower_progress = 100, garden_flower_at = ?,
+      garden_water_level = 100, garden_fertilizer_level = 100,
+      garden_watered_at = ?, garden_fed_at = ? WHERE id = ?`,
+      [daysAgo(20), new Date().toISOString(), new Date().toISOString(), regOld.json.player.id]);
+    const meCycle0 = await req('GET', '/api/me', null, tokenOld);
+    check('florida antiga entra no ciclo com tempo cheio (100%, cai em ~30 dias)',
+      meCycle0.json.garden.flowered === true && meCycle0.json.garden.flowerProgress === 100
+      && meCycle0.json.garden.flowerFallDaysLeft === 30 && meCycle0.json.stage === 5,
+      JSON.stringify(meCycle0.json.garden));
+    // 15 dias saudável: tempo de flor desce metade (100 → 50).
+    setGarden('UPDATE players SET garden_flower_at = ?, garden_watered_at = ?, garden_fed_at = ? WHERE id = ?',
+      [daysAgo(15), new Date().toISOString(), new Date().toISOString(), regOld.json.player.id]);
+    const meCycle1 = await req('GET', '/api/me', null, tokenOld);
+    check('flor saudável desce devagar: 15 dias = 50% do tempo de flor',
+      meCycle1.json.garden.flowered === true && meCycle1.json.garden.flowerProgress === 50
+      && meCycle1.json.garden.flowerFallDaysLeft === 15 && meCycle1.json.stage === 5,
+      JSON.stringify(meCycle1.json.garden));
+    // Cuidado certo segura a flor (+2); excesso acelera (-5).
+    setGarden("UPDATE players SET garden_log = '[]' WHERE id = ?", [regOld.json.player.id]);
+    const careHold = await req('POST', '/api/garden/water', {}, tokenOld);
+    check('cuidado certo segura a flor (50 → 52)', careHold.json.garden.flowerProgress === 52, JSON.stringify(careHold.json.garden));
+    const careAccel = await req('POST', '/api/garden/water', {}, tokenOld);
+    check('excesso acelera a queda da flor (52 → 47)', careAccel.json.garden.flowerProgress === 47, JSON.stringify(careAccel.json.garden));
+    // Erro no quiz também acelera (-5).
+    const startCycF = await req('POST', '/api/run/start', { phase: 1 }, tokenOld);
+    const stepsCycF = DATA.buildSteps(1, null, startCycF.json.runId);
+    const wrongCycF = (DATA.presentedOptions(DATA.QUESTIONS.find((q) => q.id === stepsCycF[0].ref), startCycF.json.runId, 0).correctIndex + 1) % 4;
+    await req('POST', '/api/run/answer', { optionIndex: wrongCycF, elapsedSeconds: 10 }, tokenOld);
+    const meCycle2 = await req('GET', '/api/me', null, tokenOld);
+    check('resposta errada acelera a queda da flor (47 → 42)', meCycle2.json.garden.flowerProgress === 42, JSON.stringify(meCycle2.json.garden));
+    await req('POST', '/api/run/abandon', {}, tokenOld).catch(() => {});
+    // Tempo zera: flor cai, volta adulta descansando (estágio 3, nunca
+    // botão), barra recomeça do zero enchendo (+3%/dia).
+    setGarden(`UPDATE players SET garden_flower_progress = 10, garden_flower_at = ?,
+      garden_water_level = 100, garden_fertilizer_level = 100,
+      garden_watered_at = ?, garden_fed_at = ? WHERE id = ?`,
+      [daysAgo(13), new Date().toISOString(), new Date().toISOString(), regOld.json.player.id]);
+    const meFell = await req('GET', '/api/me', null, tokenOld);
+    check('tempo de flor zerou: flor caiu, adulta descansando, barra recomeçando (3 dias de queda + 10 de enchimento = 30%)',
+      meFell.json.garden.flowered === false && meFell.json.garden.resting === true
+      && meFell.json.garden.flowerProgress === 30 && meFell.json.stage === 3
+      && meFell.json.stageName === 'Planta adulta',
+      JSON.stringify(meFell.json.garden) + ' stage=' + meFell.json.stage);
+    // Ciclo completo: descansando enche até botão e floresce de novo
+    // com tempo cheio, sem streak/gabarito novos.
+    setGarden('UPDATE players SET garden_flower_progress = 97, garden_flower_at = ?, garden_watered_at = ?, garden_fed_at = ? WHERE id = ?',
+      [daysAgo(1), new Date().toISOString(), new Date().toISOString(), regOld.json.player.id]);
+    const meRebloom = await req('GET', '/api/me', null, tokenOld);
+    check('ciclo completo: adulta descansando reenche e floresce de novo (tempo cheio)',
+      meRebloom.json.garden.flowered === true && meRebloom.json.garden.resting === false
+      && meRebloom.json.garden.flowerProgress === 100 && meRebloom.json.stage === 5,
+      JSON.stringify(meRebloom.json.garden));
+    // Coelogyne (2º vaso): mesmo ciclo — flor desce e cai pra adulta.
+    const regCyc2 = await req('POST', '/api/auth/register', { name: 'Ciclo Dois', phone: '(31) 98765-0005', password: 'teste123' });
+    const tokenCyc2 = regCyc2.json.token;
+    await req('POST', '/api/mascot', { plantId: 'chia' }, tokenCyc2);
+    await req('POST', '/api/phase2/plant', { plantId: 'flaccida' }, tokenCyc2);
+    setGarden(`UPDATE players SET garden2_flowered = 1, garden2_resting = 0,
+      garden2_flower_progress = 20, garden2_flower_at = ?,
+      garden2_water_level = 100, garden2_fertilizer_level = 100,
+      garden2_watered_at = ?, garden2_fed_at = ? WHERE id = ?`,
+      [daysAgo(9), new Date().toISOString(), new Date().toISOString(), regCyc2.json.player.id]);
+    const meCyc2 = await req('GET', '/api/me', null, tokenCyc2);
+    check('Coelogyne: flor cai no zero e volta adulta descansando reenchendo (6 dias queda + 3 enchimento = 9%)',
+      meCyc2.json.garden2.flowered === false && meCyc2.json.garden2.resting === true
+      && meCyc2.json.garden2.flowerProgress === 9 && meCyc2.json.stage2 === 3,
+      JSON.stringify(meCyc2.json.garden2) + ' stage2=' + meCyc2.json.stage2);
+    const appJsCycle = await req('GET', '/app.js');
+    check('app.js mostra tempo de flor e descanso adulta', appJsCycle.text.includes('Flor aberta — cai em ~') && appJsCycle.text.includes('adulta descansando'));
 
     console.log('== Banco de perguntas e sorteio por partida (Felipão, 2026-12-21) ==');
     check('banco fase 1: 30 perguntas (15 + 15 novas), 6 por planta',

@@ -86,6 +86,7 @@ function ensureInit() {
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_dead_cause TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_flower_progress REAL;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_flower_at TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_resting INTEGER;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS email TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS last_seen_rank INTEGER;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS completed_phase2 INTEGER NOT NULL DEFAULT 0;
@@ -102,6 +103,7 @@ function ensureInit() {
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_dead_cause TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_flower_progress REAL;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_flower_at TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_resting INTEGER;
         -- Códigos de recuperação de senha (6 dígitos, 15 min, uso único).
         CREATE TABLE IF NOT EXISTS password_resets (
           id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

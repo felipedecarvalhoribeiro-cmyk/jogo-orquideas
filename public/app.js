@@ -339,9 +339,14 @@ function barClass(level) {
 
 function flowerBarHTML(g) {
   const pct = Math.max(0, Math.min(100, g.flowerProgress || 0));
-  const label = g.state === 'flowered' || pct >= 100
-    ? '🌸 Floração: floresceu!'
-    : `🌸 Floração em ~${g.flowerDaysLeft ?? Math.ceil((100 - pct) / 3)} dias`;
+  // Ciclo da flor (Felipão, 2026-12-21): com flor aberta a barra é o
+  // tempo de flor restante e vai baixando; no zero a flor cai, a
+  // planta descansa adulta e a barra recomeça a encher.
+  const label = g.flowered
+    ? `🌸 Flor aberta — cai em ~${g.flowerFallDaysLeft ?? Math.max(1, Math.ceil(pct / (100 / 30)))} dias`
+    : g.resting
+      ? `🌿 Flor caiu — adulta descansando, próxima floração em ~${g.flowerDaysLeft ?? Math.ceil((100 - pct) / 3)} dias`
+      : `🌸 Floração em ~${g.flowerDaysLeft ?? Math.ceil((100 - pct) / 3)} dias`;
   return `<div class="garden-bar-row flower-row"><span>🌸 Floração</span><div class="garden-bar"><div class="fill-flower" style="width:${pct}%"></div></div><span>${pct}%</span></div>
       <p class="flower-eta">${label}</p>`;
 }
@@ -357,7 +362,8 @@ function gardenStatusText(g) {
     return 'Excesso de adubo! A planta está com as raízes queimadas — não adube por uns dias.';
   }
   if (g.state === 'wilted') return 'Sua orquídea está murchinha! Alguma barrinha zerou — regue e adube.';
-  if (g.state === 'flowered') return 'Sua orquídea floresceu no orquidário! 🌸';
+  if (g.state === 'flowered') return 'Sua orquídea está florida no orquidário! 🌸 Cuide bem para a flor durar.';
+  if (g.resting) return 'A flor caiu e sua orquídea está descansando adulta. Cuide dela para florescer de novo! 🌿';
   if (g.streak > 0) return `Semanas de cuidado: ${g.streak} de 4 — faltam ${4 - g.streak} para florir!`;
   return 'Cuide da sua orquídea: água cai 20% por dia, adubo 10% por dia. Regar soma +10%, adubar soma +20% — cuidado com o excesso!';
 }

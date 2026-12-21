@@ -115,6 +115,10 @@ db.exec(`
     ['garden_dead_cause', 'TEXT'],
     ['garden_flower_progress', 'REAL'],
     ['garden_flower_at', 'TEXT'],
+    // Ciclo da flor (Felipão, 2026-12-21): 1 = adulta descansando
+    // depois que a flor caiu; 0 = no ciclo novo; NULL = jogador
+    // antigo, ainda não entrou no ciclo (migração sem perder a flor).
+    ['garden_resting', 'INTEGER'],
     ['email', 'TEXT'],
     ['last_seen_rank', 'INTEGER'],
     ['completed_phase2', 'INTEGER NOT NULL DEFAULT 0'],
@@ -131,6 +135,7 @@ db.exec(`
     ['garden2_dead_cause', 'TEXT'],
     ['garden2_flower_progress', 'REAL'],
     ['garden2_flower_at', 'TEXT'],
+    ['garden2_resting', 'INTEGER'],
   ];
   for (const [name, type] of gardenCols) {
     if (!cols.includes(name)) db.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);
