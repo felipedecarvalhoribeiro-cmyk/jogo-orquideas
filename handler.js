@@ -589,9 +589,10 @@ async function handleApi(req, res, pathname) {
       phase2: {
         plantId: player.phase2_plant_id || null,
         completed: !!player.completed_phase2,
-        // Fase 2 abre com as 5 cartas da fase 1 (ou gabarito da fase 1).
-        available: !!player.completed_challenge ||
-          PLANTS.every((pl) => JSON.parse(player.unlocked_cards || '[]').includes(pl.id)),
+        // Fase 2 aberta pra todo mundo (Felipão, 2026-12-21): sem trava
+        // das 5 cartas da fase 1. O cupom segue só pra quem gabaritar
+        // as duas fases.
+        available: true,
       },
       // Posição no ranking (null quando ainda não terminou nenhuma partida)
       // e o resultado da última partida terminada (com as erradas), para
@@ -680,9 +681,6 @@ async function handleApi(req, res, pathname) {
     const body = await readBody(req);
     const plant = plantById(body.plantId);
     if (!plant || plant.phase !== 2) return sendJson(res, 400, { error: 'Escolha uma das 4 Coelogyne.' });
-    const unlocked = JSON.parse(player.unlocked_cards || '[]');
-    const available = !!player.completed_challenge || PLANTS.every((pl) => unlocked.includes(pl.id));
-    if (!available) return sendJson(res, 400, { error: 'Complete as 5 cartas da Fase 1 para abrir a Fase 2.' });
     if (player.phase2_plant_id && await store.countRuns(player.id, 2) > 0) {
       return sendJson(res, 400, { error: 'A Coelogyne inicial já foi escolhida.' });
     }
@@ -758,9 +756,7 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 400, { error: 'no_mascot', message: 'Escolha a planta do seu orquidário virtual primeiro.' });
     }
     if (phase === 2) {
-      const unlocked = JSON.parse(player.unlocked_cards || '[]');
-      const available = !!player.completed_challenge || PLANTS.every((pl) => unlocked.includes(pl.id));
-      if (!available) return sendJson(res, 400, { error: 'Complete as 5 cartas da Fase 1 para abrir a Fase 2.' });
+      // Sem trava: qualquer jogador joga a Fase 2 (Felipão, 2026-12-21).
       if (!player.phase2_plant_id) {
         return sendJson(res, 400, { error: 'no_phase2_plant', message: 'Escolha a Coelogyne inicial da Fase 2 primeiro.' });
       }

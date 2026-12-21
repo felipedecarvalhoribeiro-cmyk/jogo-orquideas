@@ -638,6 +638,32 @@ async function waitReady() {
     const arte = await req('GET', '/assets/coelogyne-flaccida-flor.png');
     check('arte real Coelogyne servida (PNG)', arte.status === 200);
 
+    console.log('== Fase 2 aberta pra todo mundo (sem trava, cupom só nas duas) ==');
+    // Jogadora nova, 0 cartas da fase 1: fase 2 abre mesmo assim.
+    const regG = await req('POST', '/api/auth/register', { name: 'Nova Fase2', phone: '(31) 98765-0002', password: 'teste123' });
+    const tokenG = regG.json.token;
+    await req('POST', '/api/mascot', { plantId: 'chia' }, tokenG);
+    const meG0 = await req('GET', '/api/me', null, tokenG);
+    check('jogadora nova (0 cartas): fase 2 disponível sem trava', meG0.json.phase2.available === true && meG0.json.player.unlockedCards.length === 0, JSON.stringify(meG0.json.phase2));
+    const chooseG = await req('POST', '/api/phase2/plant', { plantId: 'cristata' }, tokenG);
+    check('jogadora nova escolhe Coelogyne sem ter cartas da fase 1', chooseG.status === 200 && chooseG.json.phase2PlantId === 'cristata', JSON.stringify(chooseG.json));
+    const startG = await req('POST', '/api/run/start', { phase: 2 }, tokenG);
+    check('jogadora nova inicia partida da fase 2 direto', startG.status === 200 && startG.json.phase === 2, JSON.stringify(startG.json));
+    const stepsG = DATA.buildSteps(2, 'cristata');
+    let lastG = null;
+    for (let i = 0; i < stepsG.length; i++) {
+      const st = stepsG[i];
+      const item = st.kind === 'quiz'
+        ? DATA.PHASE2_QUESTIONS.find((q) => q.id === st.ref)
+        : DATA.PHASE2_PESTS.find((x) => x.id === st.ref);
+      const ci = DATA.presentedOptions(item, startG.json.runId, i).correctIndex;
+      lastG = await req('POST', '/api/run/answer', { optionIndex: ci, elapsedSeconds: 20 + i }, tokenG);
+      if (lastG.status !== 200) { check(`fase2 nova resposta ${i + 1}`, false, JSON.stringify(lastG.json)); break; }
+    }
+    check('gabarito só da fase 2 NÃO ganha cupom (precisa das duas)', lastG.json.finished && lastG.json.finished.perfect === true && !lastG.json.finished.prize && !lastG.json.finished.prizeCode, JSON.stringify(lastG.json.finished));
+    const appJs3 = await req('GET', '/app.js');
+    check('mapinha sem cadeado da fase 2 (sem "Complete a Fase 1")', appJs3.status === 200 && !appJs3.text.includes('Complete a Fase 1') && !appJs3.text.includes('Complete as 5 cartas'));
+
     console.log('== Barra de floração por vaso ==');
     const regF = await req('POST', '/api/auth/register', { name: 'Flor Teste', phone: '(31) 98765-0001', password: 'teste123' });
     const tokenF = regF.json.token;

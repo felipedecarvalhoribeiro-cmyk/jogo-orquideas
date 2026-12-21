@@ -9,7 +9,8 @@ Regra (2026-12-21): 3 acertos de cultivo = 1 carta; o ataque de praga vem
 depois do bloco e NÃO conta nos 3 da próxima carta. Gabarito = todas as
 perguntas certas E todas as pragas resolvidas. O cupom de 15% (código
 DESAFIO15, criado na loja, válido até 25/12/2026) só vale para quem
-gabaritar as DUAS fases, uma única vez. Depois de 25/12 a exibição desliga
+gabaritar as DUAS fases, uma única vez. A Fase 2 é aberta pra todo
+mundo (decisão 2026-12-21), sem trava das cartas da Fase 1. Depois de 25/12 a exibição desliga
 sozinha (`COUPON_UNTIL` em data.js / ambiente; `off` desliga na hora) sem
 apagar a lógica de gabarito. Artes da Coelogyne criadas em 2026-12-21 (`public/assets/coelogyne-*.png`,
 7 por espécie, vaso marrom, floração pendente).

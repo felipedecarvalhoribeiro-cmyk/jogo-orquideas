@@ -621,8 +621,8 @@ function openPhase(phase) {
     return;
   }
   if (me.activeRun && me.activeRun.phase === 2) return startGame();
-  if (!me.phase2 || !me.phase2.available) { alert('Complete as 5 cartas da Fase 1 para abrir a Fase 2.'); return; }
-  if (!me.phase2.plantId) return renderMascotChoice('phase2');
+  // Fase 2 aberta pra todo mundo (Felipão, 2026-12-21), sem cadeado.
+  if (!me.phase2 || !me.phase2.plantId) return renderMascotChoice('phase2');
   show('screen-howto');
 }
 $('btn-overtake-ok').onclick = () => { $('home-overtake').style.display = 'none'; };
@@ -710,7 +710,6 @@ function renderMap(p, unlocked) {
   // das Cattleyas da Fase 1.
   const coelogyneFlowers = plants.filter((pl) => pl.phase === 2).map((pl) => pl.stages && pl.stages[4]).filter(Boolean);
   const cluster2 = coelogyneFlowers.map((src) => `<img src="${src}" alt="Coelogyne">`).join('');
-  const phase2Open = done || unlocked >= 5 || (me.phase2 && me.phase2.available);
   // Caminho sinuoso (em % do mapa): começa no topo, passa pela bolinha
   // da Fase 1 (26%, 23%), serpenteia até a bolinha da Fase 2 (74%, 69%)
   // e termina embaixo. As paradas ficam centradas nesses pontos.
@@ -734,14 +733,14 @@ function renderMap(p, unlocked) {
   // Parada 2: Coelogyne (Fase 2)
   const unlocked2 = plants.filter((pl) => pl.phase === 2 && p.unlockedCards.includes(pl.id)).length;
   const done2 = !!p.completedPhase2;
-  html += `<button type="button" class="path-stop node-2${phase2Open ? '' : ' locked'}" data-phase="2" aria-label="Jogar Fase 2, Coelogyne">
+  html += `<button type="button" class="path-stop node-2" data-phase="2" aria-label="Jogar Fase 2, Coelogyne">
     <span class="path-stop-inner">
       <span class="trail-cluster trail-cluster-coelogyne">${cluster2}</span>
       ${done && !done2 ? '<span class="path-here">📍 Você está aqui</span>' : ''}
-      <span class="path-node fase2"><span class="big-q">${done2 ? '✅' : phase2Open ? '🌿' : '🔒'}</span></span>
+      <span class="path-node fase2"><span class="big-q">${done2 ? '✅' : '🌿'}</span></span>
       <span class="path-label">Fase 2 · Coelogyne</span>
       <span class="path-sub">${done2 ? 'Concluída! 🎉' : `${unlocked2} de 4 cartas`}</span>
-      <span class="path-play">${phase2Open ? '▶ Toque para jogar' : '🔒 Complete a Fase 1'}</span>
+      <span class="path-play">▶ Toque para jogar</span>
     </span>
   </button>`;
   $('map-path').innerHTML = html;
