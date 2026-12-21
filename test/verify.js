@@ -699,6 +699,28 @@ async function waitReady() {
     check('regar Coelogyne soma +20% (dobro da Cattleya)', waterFase2.status === 200 && waterFase2.json.garden && waterFase2.json.garden.waterLevel === 120, JSON.stringify(waterFase2.json));
     const arte = await req('GET', '/assets/coelogyne-flaccida-flor.png');
     check('arte real Coelogyne servida (PNG)', arte.status === 200);
+    // Cartas recompensa da fase 2 no mesmo padrão amarelo da fase 1 e
+    // carta de conquista própria por fase (Felipão, 2026-12-21).
+    check('cartas Coelogyne usam arte de carta (padrão fase 1)',
+      DATA.COELOGYNE_PLANTS.every((pl) => pl.photo === `/assets/coelogyne-${pl.id}-carta.jpg`));
+    for (const pl of DATA.COELOGYNE_PLANTS) {
+      const carta = await req('GET', pl.photo);
+      check(`carta recompensa ${pl.id} servida`, carta.status === 200);
+    }
+    const conquista2 = await req('GET', '/assets/mestre-das-coelogyne.jpg');
+    const appJsConquista = await req('GET', '/app.js');
+    check('carta de conquista da fase 2 (Mestre das Coelogyne) servida e usada no gabarito da fase 2',
+      conquista2.status === 200 && appJsConquista.text.includes('mestre-das-coelogyne.jpg')
+      && appJsConquista.text.includes('Mestre das Coelogyne'));
+    // Cupom encontrável depois: /api/me traz prizeCode e o último
+    // resultado revisto também (antes só aparecia ao terminar a partida).
+    check('cupom visível depois: player.prizeCode e lastResult.prizeCode',
+      me2b.json.player.prizeCode === 'DESAFIO15'
+      && me2b.json.lastResult && me2b.json.lastResult.prize === true
+      && me2b.json.lastResult.prizeCode === 'DESAFIO15',
+      JSON.stringify({ prizeCode: me2b.json.player.prizeCode, lastResult: me2b.json.lastResult }));
+    check('cupom aparece na tela Recompensas (rewards-coupon)',
+      home.text.includes('id="rewards-coupon"') && appJsConquista.text.includes('rewards-coupon'));
 
     console.log('== Fase 2 aberta pra todo mundo (sem trava, cupom só nas duas) ==');
     // Jogadora nova, 0 cartas da fase 1: fase 2 abre mesmo assim.

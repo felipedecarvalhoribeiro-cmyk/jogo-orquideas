@@ -615,6 +615,14 @@ function renderHome() {
 // ganhadas e as trancadas.
 function renderRewards() {
   const p = me.player;
+  const coupon = $('rewards-coupon');
+  if (p.prizeCode) {
+    coupon.style.display = 'block';
+    coupon.innerHTML = `🎉 <b>Você gabaritou as duas fases!</b><br>Seu cupom de 15% na loja Mais Orquídeas é <b>${p.prizeCode}</b> (válido até 25/12/2026).`;
+  } else {
+    coupon.style.display = 'none';
+    coupon.innerHTML = '';
+  }
   const grid = $('rewards-grid');
   grid.innerHTML = '';
   plants.forEach((pl) => {
@@ -622,7 +630,7 @@ function renderRewards() {
     const d = document.createElement('div');
     d.className = 'plant-card' + (has ? '' : ' locked');
     d.innerHTML = has
-      ? `<img src="${pl.photo}" alt="${pl.name}"><div class="name">${pl.name}</div>
+      ? `<img src="${pl.photo}" alt="${pl.name}" style="aspect-ratio:901/1600;object-fit:cover"><div class="name">${pl.name}</div>
          <button class="btn-ghost" type="button" style="font-size:15px;padding:10px">📣 Compartilhar</button>`
       : `<div class="lock">🔒</div><div class="name">Carta secreta</div><div class="small">Responda para desbloquear</div>`;
     if (has) d.querySelector('button').onclick = (ev) => { ev.stopPropagation(); shareCard(pl); };
@@ -989,9 +997,15 @@ function showResult(fin) {
     wrongBox.style.display = 'none';
     wrongList.innerHTML = '';
   }
-  // A carta de conquista é a arte do Mestre ("Você é o Mestre das
-  // Cattleyas"), uma imagem fixa: aparece em todo gabarito.
+  // Carta de conquista por fase, no mesmo padrão (Felipão, 2026-12-21):
+  // fase 1 = Mestre das Cattleyas, fase 2 = Mestre das Coelogyne.
   if (fin.perfect) {
+    const phase2 = (fin.phase || playPhase) === 2;
+    currentAchievement = phase2
+      ? { src: '/assets/mestre-das-coelogyne.jpg', file: 'mestre-das-coelogyne.jpg', label: 'Mestre das Coelogyne' }
+      : { src: '/assets/mestre-das-cattleyas.jpg', file: 'mestre-das-cattleyas.jpg', label: 'Mestre das Cattleyas' };
+    $('achievement-img').src = currentAchievement.src;
+    $('achievement-img').alt = `Você é o ${currentAchievement.label}`;
     $('result-achievement').style.display = 'block';
   } else {
     $('result-achievement').style.display = 'none';
@@ -999,15 +1013,16 @@ function showResult(fin) {
   show('screen-result');
 }
 
+let currentAchievement = { src: '/assets/mestre-das-cattleyas.jpg', file: 'mestre-das-cattleyas.jpg', label: 'Mestre das Cattleyas' };
 async function achievementBlob() {
-  const res = await fetch('/assets/mestre-das-cattleyas.jpg');
+  const res = await fetch(currentAchievement.src);
   return res.blob();
 }
 
 $('btn-share-achievement').onclick = async () => {
   const blob = await achievementBlob();
-  const text = `${me.player.name} venceu o desafio das orquídeas e virou o Mestre das Cattleyas! 🌸 Jogue também: ${baseUrl}`;
-  await shareFile(blob, 'mestre-das-cattleyas.jpg', text);
+  const text = `${me.player.name} venceu o desafio das orquídeas e virou o ${currentAchievement.label}! 🌸 Jogue também: ${baseUrl}`;
+  await shareFile(blob, currentAchievement.file, text);
 };
 
 $('btn-download-achievement').onclick = async () => {
@@ -1015,7 +1030,7 @@ $('btn-download-achievement').onclick = async () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'mestre-das-cattleyas.jpg';
+  a.download = currentAchievement.file;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };

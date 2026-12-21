@@ -388,12 +388,13 @@ const STEPS = buildSteps(1, null, 0);
 // Coelogyne: 2x mais água que Cattleya, semiterrestre (vaso marrom),
 // floração pendente (cascata). Artes reais criadas em 2026-12-21 a partir
 // das fotos de floração do Drive (7 por espécie: semente, mudinha, adulta,
-// botão, flor, murcha, morta; a carta usa a arte da flor).
+// botão, flor, murcha, morta; a carta recompensa usa arte própria no
+// mesmo padrão amarelo das cartas da fase 1 — Felipão, 2026-12-21).
 function coelogynePlant(id, name, short, flowerColor, lipColor) {
   const base = `/assets/coelogyne-${id}`;
   return {
     id, name, short, phase: 2, waterFactor: 2, pot: 'marrom', placeholderArt: false,
-    photo: `${base}-flor.png`, flowerColor, lipColor,
+    photo: `${base}-carta.jpg`, flowerColor, lipColor,
     stages: [`${base}-semente.png`, `${base}-mudinha.png`, `${base}-adulta.png`, `${base}-botao.png`, `${base}-flor.png`],
     wilted: `${base}-murcha.png?v=2`, dead: `${base}-morta.png`,
   };
