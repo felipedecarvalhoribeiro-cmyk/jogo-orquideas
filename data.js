@@ -25,6 +25,7 @@ const PLANTS = [
       '/assets/helen-flor.png',
     ],
     healthy: '/assets/helen-saudavel.png',
+    wilted: '/assets/helen-murcha.png',
     dead: '/assets/helen-morta.png',
   },
   {
@@ -44,6 +45,7 @@ const PLANTS = [
       '/assets/sweet-flor.png',
     ],
     healthy: '/assets/sweet-saudavel.png',
+    wilted: '/assets/sweet-murcha.png',
     dead: '/assets/sweet-morta.png',
   },
   {
@@ -83,6 +85,7 @@ const PLANTS = [
       '/assets/pastoral-flor.png',
     ],
     healthy: '/assets/pastoral-saudavel.png',
+    wilted: '/assets/pastoral-murcha.png',
     dead: '/assets/pastoral-morta.png',
   },
   {
@@ -103,6 +106,7 @@ const PLANTS = [
       '/assets/chia-flor.png',
     ],
     healthy: '/assets/chia-saudavel.png',
+    wilted: '/assets/chia-murcha.png',
     dead: '/assets/chia-morta.png',
   },
 ];

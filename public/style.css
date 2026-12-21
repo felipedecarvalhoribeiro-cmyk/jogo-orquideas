@@ -167,7 +167,6 @@ button:disabled { opacity: 0.55; cursor: default; }
    (só a Irene tem), a foto do estágio ganha um tratamento de murcha —
    dessaturada, mais escura e com uma leve caída — para a pessoa ver que
    a planta está passando do ponto, em vez de parecer saudável. */
-.mascot-box img.garden-img.wilted-fx { filter: grayscale(90%) sepia(50%) brightness(0.6) contrast(0.85); transform: rotate(-8deg) scaleY(0.86); transform-origin: bottom center; opacity: 0.9; }
 
 /* Animação de regar/adubar: gotas (💧) ou grânulos de adubo caindo em
    cima da planta, por ~1 segundo. Só CSS/JS, sem biblioteca. */
@@ -259,12 +258,6 @@ button:disabled { opacity: 0.55; cursor: default; }
   width: 100%; height: auto; max-height: 150px; object-fit: contain; object-position: bottom;
   transform: translateY(6px); position: relative; z-index: 1;
   filter: drop-shadow(0 5px 5px rgba(13, 46, 69, 0.28));
-}
-/* Murchinha sem foto própria: mesmo tratamento de murcha da foto do
-   estágio, agora no vaso da bancada. */
-.bench-pot-img.wilted-fx {
-  filter: grayscale(90%) sepia(50%) brightness(0.6) contrast(0.85) drop-shadow(0 5px 5px rgba(13, 46, 69, 0.28));
-  transform: translateY(6px) rotate(-8deg) scaleY(0.86); transform-origin: bottom center; opacity: 0.9;
 }
 .bench-pot svg { width: 100%; height: auto; max-height: 150px; transform: translateY(6px); position: relative; z-index: 1; }
 /* Lugar vazio (Mestre, 2026-12-09): só um espaço vazio na prateleira,
@@ -503,7 +496,6 @@ button {
 .home-menu { display: flex; flex-direction: column; gap: 12px; margin: 16px 0 8px; }
 .home-menu button { margin: 0; }
 .home-menu .btn-primary { font-size: 22px; padding: 18px; }
-.home-menu .btn-play2 { background: var(--blue); color: #fff; }
 .home-menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .home-menu-grid button { font-size: 18px; padding: 14px 10px; }
 .home-menu-quiet button { background: rgba(255, 254, 244, 0.9); font-size: 17px; min-height: 54px; }
@@ -516,3 +508,45 @@ button {
 @media (max-width: 380px) {
   .home-menu-grid { grid-template-columns: 1fr; }
 }
+
+/* Correções da prévia (Felipão, 2026-12-21): fases pelo mapinha,
+   nome em cada vaso, bancada menor na inicial, barra de floração. */
+.map-hint { text-align: center; font-weight: 800; font-size: 17px; color: var(--dark); margin: 0 0 10px; }
+button.path-stop { background: transparent; border: none; box-shadow: none; padding: 0; min-height: 0; cursor: pointer; font: inherit; }
+button.path-stop .path-stop-inner { display: flex; }
+button.path-stop:active .path-stop-inner { transform: scale(0.97); }
+button.path-stop:focus-visible { outline: 4px solid var(--dark); outline-offset: 3px; border-radius: 16px; }
+.path-play { margin-top: 8px; background: var(--dark); color: var(--yellow); font-family: 'Archivo', Arial, sans-serif; font-weight: 800; font-size: 15px; border-radius: 20px; padding: 7px 12px; white-space: nowrap; }
+.path-stop.locked .path-play { background: #7a97a8; color: #fff; }
+.path-label { font-family: 'Archivo', Arial, sans-serif; font-weight: 800; text-transform: none; letter-spacing: 0; font-size: 17px; }
+.trail-cluster-coelogyne img { width: 38px; height: 52px; object-fit: contain; object-position: bottom; }
+.bench-pot { flex-direction: column; }
+.bench-pot-name { margin-top: 8px; background: rgba(255,254,244,0.95); color: var(--dark); border: 2px solid var(--dark); border-radius: 10px; padding: 4px 6px; font-family: 'Archivo', Arial, sans-serif; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: center; max-width: 100%; }
+#home-garden .bench { gap: 10px; padding: 12px 12px 14px; }
+#home-garden .bench-pot, #home-garden .bench-empty { min-height: 78px; }
+#home-garden .bench-pot-img { max-height: 92px; }
+#home-garden .bench-plank { height: 12px; }
+#home-garden .garden-grid { margin: 6px 0; }
+.fill-flower { background: #e91e63; height: 100%; border-radius: 6px; transition: width 0.4s ease; }
+.flower-eta { text-align: center; font-weight: 800; font-size: 15px; color: var(--dark); margin: 2px 0 6px; }
+.bench-flower { width: 100%; height: 10px; background: #fff; border: 2px solid var(--dark); border-radius: 6px; overflow: hidden; margin-top: 6px; }
+.bench-flower > div { height: 100%; background: #e91e63; }
+.bench-flower-label { font-weight: 800; font-size: 13px; color: var(--dark); text-align: center; margin-top: 2px; }
+/* Ajuste fino da prévia: mapinha cabe inteiro, menu em 3, bancada menor. */
+#screen-home .path { height: 470px; }
+.path-stop { width: 158px; }
+.path-stop-inner { width: 158px; padding: 6px; }
+.path-node { width: 62px; height: 62px; }
+.path-node .big-q { font-size: 30px; }
+.trail-cluster img { width: 26px; height: 26px; }
+.trail-cluster-coelogyne img { width: 30px; height: 42px; }
+.path-label { font-size: 15px; margin-top: 4px; }
+.path-sub { font-size: 12px; }
+.path-play { font-size: 13px; padding: 6px 10px; margin-top: 6px; }
+.home-menu-grid { grid-template-columns: repeat(3, 1fr); }
+.home-menu-grid button { font-size: 15px; padding: 12px 4px; }
+.home-menu-quiet { grid-template-columns: 1fr 1fr; }
+.home-menu-quiet button { font-size: 16px; }
+#home-garden .bench-pot-img { max-height: 70px; }
+#home-garden .bench-pot, #home-garden .bench-empty { min-height: 60px; }
+.bench-flower-label { position: relative; z-index: 2; background: rgba(255,254,244,0.9); border-radius: 8px; padding: 0 6px; }

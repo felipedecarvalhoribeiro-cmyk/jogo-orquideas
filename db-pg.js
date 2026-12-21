@@ -55,6 +55,8 @@ function ensureInit() {
           garden_water_level INTEGER,
           garden_fertilizer_level INTEGER,
           garden_dead_cause TEXT,
+          garden_flower_progress REAL,
+          garden_flower_at TEXT,
           email TEXT,
           last_seen_rank INTEGER,
           completed_phase2 INTEGER NOT NULL DEFAULT 0,
@@ -68,7 +70,9 @@ function ensureInit() {
           garden2_flowered INTEGER NOT NULL DEFAULT 0,
           garden2_water_level INTEGER,
           garden2_fertilizer_level INTEGER,
-          garden2_dead_cause TEXT
+          garden2_dead_cause TEXT,
+          garden2_flower_progress REAL,
+          garden2_flower_at TEXT
         );
         -- Migração: bancos criados antes do orquidário ganham as colunas.
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_watered_at TEXT;
@@ -80,6 +84,8 @@ function ensureInit() {
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_water_level INTEGER;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_fertilizer_level INTEGER;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_dead_cause TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_flower_progress REAL;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden_flower_at TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS email TEXT;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS last_seen_rank INTEGER;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS completed_phase2 INTEGER NOT NULL DEFAULT 0;
@@ -94,6 +100,8 @@ function ensureInit() {
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_water_level INTEGER;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_fertilizer_level INTEGER;
         ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_dead_cause TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_flower_progress REAL;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS garden2_flower_at TEXT;
         -- Códigos de recuperação de senha (6 dígitos, 15 min, uso único).
         CREATE TABLE IF NOT EXISTS password_resets (
           id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

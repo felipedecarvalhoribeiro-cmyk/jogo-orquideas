@@ -170,14 +170,32 @@ function gardenState(player, waterDrain = 20) {
   const waterLevel = levelNow(player.garden_water_level, player.garden_watered_at || plantAt, waterDrain);
   const fertilizerLevel = levelNow(player.garden_fertilizer_level, player.garden_fed_at || plantAt, 10);
   const streak = gardenStreak(log);
-  const base = { streak, waterLevel, fertilizerLevel, wateredToday, fedToday };
+  // Barra de floração (Felipão, 2026-12-21): enche com o tempo para a
+  // pessoa saber quando vem a flor; erro faz diminuir aos poucos.
+  // Regra: +3%/dia com a planta saudável, -2%/dia murcha/quase morta,
+  // +2% por cuidado certo (1x/dia cada), +1% por acerto no quiz,
+  // -5% por resposta errada ou cuidado em excesso (nível já >100%).
+  // 100% = floresceu (junto com gabarito e 4 semanas de cuidado).
+  const storedProgress = player.garden_flower_progress == null
+    ? (player.garden_flowered ? 100 : 0) : player.garden_flower_progress;
+  const progressDays = daysSince(player.garden_flower_at || plantAt) || 0;
+  const stressed = waterLevel === 0 || fertilizerLevel === 0 || waterLevel >= 150 || fertilizerLevel >= 150;
+  let flowerProgressExact = (player.garden_flowered || streak >= 4) && !stressed
+    ? 100
+    : Math.max(0, Math.min(stressed ? 90 : 100, storedProgress + (stressed ? -2 : 3) * progressDays));
+  const base = {
+    streak, waterLevel, fertilizerLevel, wateredToday, fedToday,
+    flowerProgress: Math.round(flowerProgressExact),
+    flowerProgressExact: Math.round(flowerProgressExact * 10) / 10,
+    flowerDaysLeft: flowerProgressExact >= 100 ? 0 : Math.ceil((100 - flowerProgressExact) / 3),
+  };
   if (player.garden_dead) {
-    return { ...base, state: 'dead', deadCause: player.garden_dead_cause || 'lack', daysSinceCare: null, canWater: false, canFeed: false };
+    return { ...base, flowerProgress: 0, flowerProgressExact: 0, state: 'dead', deadCause: player.garden_dead_cause || 'lack', daysSinceCare: null, canWater: false, canFeed: false };
   }
   // Morte por excesso: 200% de água ou adubo, ou os DOIS em 150%.
   const excessDead = waterLevel >= 200 || fertilizerLevel >= 200 || (waterLevel >= 150 && fertilizerLevel >= 150);
   if (excessDead || (waterLevel === 0 && fertilizerLevel === 0)) {
-    return { ...base, state: 'dead', deadCause: excessDead ? 'excess' : 'lack', daysSinceCare: null, canWater: false, canFeed: false };
+    return { ...base, flowerProgress: 0, flowerProgressExact: 0, state: 'dead', deadCause: excessDead ? 'excess' : 'lack', daysSinceCare: null, canWater: false, canFeed: false };
   }
   // O botão só desliga no máximo (200%): regar/adubar com a barrinha
   // cheia soma o incremento e pode passar de 100%.
@@ -193,7 +211,7 @@ function gardenState(player, waterDrain = 20) {
   // A planta floresce no orquidário de dois jeitos (Mestre, 2026-12-08):
   // gabaritando o jogo (garden_flowered) ou cuidando 4 semanas seguidas
   // (streak). Depois, é só manter regada e adubada para continuar com flor.
-  if (player.garden_flowered || streak >= 4) {
+  if (player.garden_flowered || streak >= 4 || flowerProgressExact >= 100) {
     return { ...base, state: 'flowered', daysSinceCare: null, canWater, canFeed };
   }
   return { ...base, state: 'healthy', daysSinceCare: null, canWater, canFeed };
@@ -219,6 +237,8 @@ function garden2View(player) {
     garden_water_level: player.garden2_water_level,
     garden_fertilizer_level: player.garden2_fertilizer_level,
     garden_dead_cause: player.garden2_dead_cause,
+    garden_flower_progress: player.garden2_flower_progress,
+    garden_flower_at: player.garden2_flower_at,
   };
 }
 async function refreshGarden(player, phase = 1) {
@@ -231,7 +251,36 @@ async function refreshGarden(player, phase = 1) {
   if (g && (g.state === 'wilted' || g.state === 'atrisk' || g.state === 'dead') && view.garden_flowered) {
     await store.updatePlayer(player.id, { [`${pre}_flowered`]: 0 });
   }
+  if (g) {
+    const fields = {
+      [`${pre}_flower_progress`]: g.flowerProgressExact,
+      [`${pre}_flower_at`]: new Date().toISOString(),
+    };
+    if (g.state === 'flowered') fields[`${pre}_flowered`] = 1;
+    await store.updatePlayer(player.id, fields);
+  }
   return g;
+}
+
+// Ajuste pontual da barra de floração (acerto/erro/cuidado).
+async function adjustFlowerProgress(player, phase, delta) {
+  const plantId = phase === 2 ? player.phase2_plant_id : player.mascot_plant_id;
+  if (!plantId || !delta) return null;
+  const g = await refreshGarden(player, phase);
+  if (!g || g.state === 'dead') return g;
+  const pre = phase === 2 ? 'garden2' : 'garden';
+  const next = Math.max(0, Math.min(100, g.flowerProgressExact + delta));
+  await store.updatePlayer(player.id, {
+    [`${pre}_flower_progress`]: next,
+    [`${pre}_flower_at`]: new Date().toISOString(),
+    [`${pre}_flowered`]: next >= 100 ? 1 : 0,
+  });
+  return { ...g, flowerProgress: Math.round(next), flowerProgressExact: next };
+}
+function progressStage(g) {
+  if (!g) return 1;
+  const p = g.flowerProgress || 0;
+  return p >= 75 ? 4 : p >= 50 ? 3 : p >= 25 ? 2 : 1;
 }
 
 // Estágio da planta: 1 semente, 2 mudinha, 3 adulta, 4 botão. A flor (5)
@@ -510,10 +559,10 @@ async function handleApi(req, res, pathname) {
     const activeRun = await store.getActiveRun(player.id);
     const garden = await refreshGarden(player);
     const garden2 = player.phase2_plant_id ? await refreshGarden(player, 2) : null;
-    const stage2 = garden2 && garden2.state === 'flowered' ? 5 : mascotStage(player, activeRun, 2);
+    const stage2 = garden2 && garden2.state === 'flowered' ? 5 : Math.max(mascotStage(player, activeRun, 2), progressStage(garden2));
     // A flor (estágio 5) aparece quando o orquidário está florido
     // (gabarito ou 4 semanas de cuidado); senão, o estágio do desafio.
-    const stage = garden && garden.state === 'flowered' ? 5 : mascotStage(player, activeRun);
+    const stage = garden && garden.state === 'flowered' ? 5 : Math.max(mascotStage(player, activeRun), progressStage(garden));
     const ranking = await myRankingInfo(player.id);
     // Aviso de ultrapassagem (Mestre, 2026-12-09): se a posição no
     // ranking piorou desde a última vez que o jogador abriu o jogo
@@ -620,7 +669,7 @@ async function handleApi(req, res, pathname) {
       garden_fed_at: null,
       garden_water_level: 100,
       garden_fertilizer_level: 100,
-      garden_log: '[]',
+      garden_log: '[]', garden_flower_progress: 0, garden_flower_at: new Date().toISOString(), garden_flowered: 0,
     });
     return sendJson(res, 200, { ok: true, mascotPlantId: plant.id });
   }
@@ -642,7 +691,7 @@ async function handleApi(req, res, pathname) {
       garden2_plant_at: new Date().toISOString(),
       garden2_dead: 0, garden2_dead_cause: null,
       garden2_watered_at: null, garden2_fed_at: null,
-      garden2_water_level: 100, garden2_fertilizer_level: 100, garden2_log: '[]',
+      garden2_water_level: 100, garden2_fertilizer_level: 100, garden2_log: '[]', garden2_flower_progress: 0, garden2_flower_at: new Date().toISOString(), garden2_flowered: 0,
     });
     return sendJson(res, 200, { ok: true, phase2PlantId: plant.id });
   }
@@ -680,7 +729,15 @@ async function handleApi(req, res, pathname) {
     log.push({ t: kind, d: today });
     const now = new Date().toISOString();
     const newLevel = Math.min(200, level + inc);
-    const fields = { [`${pre}_log`]: JSON.stringify(log) };
+    // Barra de floração: cuidado certo +2% (1x/dia cada); cuidar com o
+    // nível já acima de 100% é erro de cuidado e tira -5% aos poucos.
+    const alreadyToday = kind === 'w' ? g.wateredToday : g.fedToday;
+    const flowerDelta = level > 100 ? -5 : alreadyToday ? 0 : 2;
+    const fields = {
+      [`${pre}_log`]: JSON.stringify(log),
+      [`${pre}_flower_progress`]: Math.max(0, Math.min(100, g.flowerProgressExact + flowerDelta)),
+      [`${pre}_flower_at`]: now,
+    };
     if (kind === 'w') { fields[`${pre}_watered_at`] = now; fields[`${pre}_water_level`] = newLevel; }
     else { fields[`${pre}_fed_at`] = now; fields[`${pre}_fertilizer_level`] = newLevel; }
     await store.updatePlayer(player.id, fields);
@@ -776,6 +833,8 @@ async function handleApi(req, res, pathname) {
     const presented = presentedOptions(item, run.id, stepIndex);
     const correct = optionIndex === presented.correctIndex;
     await store.recordAnswer(run.id, stepIndex, optionIndex, correct);
+    // Barra de floração do vaso da fase: acerto +1%, erro -5% (gradual).
+    await adjustFlowerProgress(player, phase, correct ? 1 : -5);
 
     let points = run.points;
     let quizCorrect = run.quiz_correct ?? run.correct_count ?? 0;
@@ -849,7 +908,7 @@ async function handleApi(req, res, pathname) {
       if (perfect) {
         await store.updatePlayer(player.id, {
           [phase === 2 ? 'completed_phase2' : 'completed_challenge']: 1,
-          [`${pre}_flowered`]: 1,
+          [`${pre}_flowered`]: 1, [`${pre}_flower_progress`]: 100, [`${pre}_flower_at`]: new Date().toISOString(),
         });
       }
       // Planta morta no orquidário da fase: terminar a fase ganha vaso novo.
@@ -859,7 +918,7 @@ async function handleApi(req, res, pathname) {
           [`${pre}_plant_at`]: new Date().toISOString(),
           [`${pre}_watered_at`]: null, [`${pre}_fed_at`]: null,
           [`${pre}_water_level`]: 100, [`${pre}_fertilizer_level`]: 100,
-          [`${pre}_log`]: '[]',
+          [`${pre}_log`]: '[]', [`${pre}_flower_progress`]: 0, [`${pre}_flower_at`]: new Date().toISOString(),
         });
       }
       finished = {

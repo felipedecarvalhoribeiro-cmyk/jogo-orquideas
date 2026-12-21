@@ -351,12 +351,14 @@ async function waitReady() {
     check('app.js mostra a posição no ranking e a revisão das erradas', appJs2.status === 200 && appJs2.text.includes('Você está em') && appJs2.text.includes('lugar no ranking') && appJs2.text.includes('Você ainda não está no ranking') && appJs2.text.includes('result-wrong'));
 
     console.log('== Orquidário virtual (visão) ==');
-    check('tela inicial tem o botão e a tela do orquidário virtual', home.text.includes('id="btn-garden"') && home.text.includes('Meu orquidário virtual') && home.text.includes('id="screen-garden"') && home.text.includes('id="garden-grid"'));
+    check('orquidário virtual na inicial, sem botão dele no menu (Felipão, 2026-12-21)', !home.text.includes('id="btn-garden"') && home.text.includes('Meu orquidário virtual') && home.text.includes('id="screen-garden"') && home.text.includes('id="garden-grid"'));
+    check('sem botões Jogar Fase 1/2: entrada pelo mapinha clicável', !home.text.includes('id="btn-play"') && !home.text.includes('id="btn-play2"') && home.text.includes('Toque numa fase do mapinha para jogar') && appJs2.text.includes('openPhase') && appJs2.text.includes('data-phase') && appJs2.text.includes('Toque para jogar'));
+    check('mapinha fase 2 personalizado com Coelogyne e nome em cada vaso', appJs2.text.includes('trail-cluster-coelogyne') && appJs2.text.includes('bench-pot-name'));
     check('app.js renderiza a visão do orquidário (grade, pronta para vários vasos)', appJs2.text.includes('renderGardenView') && appJs2.text.includes('garden-grid') && appJs2.text.includes('bench-pot'));
     // Detalhe da planta (Mestre, 2026-12-09): a bancada mostra só o vaso;
     // tocar nele abre o detalhe com nome, estágio, barrinhas e botões.
     check('tocar no vaso abre o detalhe da planta (nome, barrinhas e botões)', appJs2.text.includes('openPlantDetail') && appJs2.text.includes('plant-modal') && appJs2.text.includes('renderPlantDetail') && appJs2.text.includes('gardenStatusText(g)'));
-    check('visão usa a arte de estágio e o estado do jardim (murchinha/morta/nome só com flor)', appJs2.text.includes('gardenPlantHTML(plant, stage, g)') && appJs2.text.includes('renderHomeGarden') && appJs2.text.includes('home-garden-grid') && appJs2.text.includes('gardenStatusText(g)') && appJs2.text.includes('Sua orquídea'));
+    check('visão usa a arte de estágio e o estado do jardim (murchinha/morta/nome no vaso)', appJs2.text.includes('gardenPlantHTML(plant, stage, g)') && appJs2.text.includes('renderHomeGarden') && appJs2.text.includes('home-garden-grid') && appJs2.text.includes('gardenStatusText(g)') && appJs2.text.includes('bench-pot-name'));
 
     console.log('== Animação de regar/adubar ==');
     check('app.js tem a animação de cuidado (gotas e grânulos)', appJs2.text.includes('playCareAnimation') && appJs2.text.includes('fx-drop') && appJs2.text.includes('fx-granule') && appJs2.text.includes('💧'));
@@ -425,12 +427,12 @@ async function waitReady() {
     const noWiltPhoto = ['helen', 'sweet', 'pastoral', 'chia'];
     const atriskOk = noWiltPhoto.every((id) => {
       const h = gardenPlantHTML(byId[id], 3, atriskGarden);
-      return h.includes('wilted-fx') && h.includes(byId[id].stages[2]) && !h.includes('morta');
+      return h.includes(byId[id].wilted) && !h.includes('wilted-fx') && !h.includes('morta');
     });
-    check('150% de um só: Helen, Sweet, Pastoral e Chia mostram a murcha (wilted-fx na foto do estágio)', atriskOk, JSON.stringify(noWiltPhoto.map((id) => gardenPlantHTML(byId[id], 3, atriskGarden))));
+    check('excesso 150%: Helen, Sweet, Pastoral e Chia mostram arte murcha da espécie, sem filtro cinza', atriskOk, JSON.stringify(noWiltPhoto.map((id) => gardenPlantHTML(byId[id], 3, atriskGarden))));
     const ireneAtrisk = gardenPlantHTML(byId.irene, 3, atriskGarden);
     check('150% de um só: Irene continua usando a foto de murchinha', ireneAtrisk.includes('irene-murchinha.png') && !ireneAtrisk.includes('wilted-fx'), ireneAtrisk);
-    check('murchinha por falta também usa o tratamento nas plantas sem foto', noWiltPhoto.every((id) => gardenPlantHTML(byId[id], 3, wiltedGarden).includes('wilted-fx')));
+    check('murcha por falta também mostra arte murcha da espécie', noWiltPhoto.every((id) => gardenPlantHTML(byId[id], 3, wiltedGarden).includes(byId[id].wilted)));
     check('planta saudável não leva o tratamento de murcha', noWiltPhoto.every((id) => {
       const h = gardenPlantHTML(byId[id], 3, healthyGarden);
       return !h.includes('wilted-fx') && h.includes(byId[id].stages[2]);
@@ -443,7 +445,7 @@ async function waitReady() {
       const h = gardenPlantHTML(byId[id], 3, floweredGarden);
       return !h.includes('wilted-fx') && h.includes(byId[id].stages[4]);
     }));
-    check('style.css tem o tratamento de murcha (wilted-fx)', styleCss.text.includes('.wilted-fx') && styleCss.text.includes('grayscale') && styleCss.text.includes('brightness'));
+    check('sem filtro cinza de murcha no CSS (arte murcha de verdade)', !styleCss.text.includes('wilted-fx') && !styleCss.text.includes('grayscale(90%)'));
 
     console.log('== Desistir da rodada ==');
     const regC = await req('POST', '/api/auth/register', {
@@ -635,6 +637,30 @@ async function waitReady() {
     check('regar Coelogyne soma +20% (dobro da Cattleya)', waterFase2.status === 200 && waterFase2.json.garden && waterFase2.json.garden.waterLevel === 120, JSON.stringify(waterFase2.json));
     const arte = await req('GET', '/assets/coelogyne-flaccida-flor.png');
     check('arte real Coelogyne servida (PNG)', arte.status === 200);
+
+    console.log('== Barra de floração por vaso ==');
+    const regF = await req('POST', '/api/auth/register', { name: 'Flor Teste', phone: '(31) 98765-0001', password: 'teste123' });
+    const tokenF = regF.json.token;
+    await req('POST', '/api/mascot', { plantId: 'chia' }, tokenF);
+    const meF0 = await req('GET', '/api/me', null, tokenF);
+    check('barra de floração começa perto de 0 com previsão de dias', meF0.json.garden.flowerProgress <= 1 && meF0.json.garden.flowerDaysLeft >= 33, JSON.stringify(meF0.json.garden));
+    setGarden('UPDATE players SET garden_flower_progress = 50, garden_flower_at = ?, garden_water_level = 100, garden_fertilizer_level = 100, garden_watered_at = ?, garden_fed_at = ? WHERE id = ?', [daysAgo(10), new Date().toISOString(), new Date().toISOString(), regF.json.player.id]);
+    const meF1 = await req('GET', '/api/me', null, tokenF);
+    check('barra enche +3%/dia saudável (50 + 10 dias = 80%) e estágio acompanha (botão)', meF1.json.garden.flowerProgress === 80 && meF1.json.stage === 4, JSON.stringify(meF1.json.garden) + ' stage=' + meF1.json.stage);
+    const careF = await req('POST', '/api/garden/water', {}, tokenF);
+    check('cuidado certo soma +2% na floração (80 → 82)', careF.json.garden.flowerProgress === 82, JSON.stringify(careF.json.garden));
+    const careF2 = await req('POST', '/api/garden/water', {}, tokenF);
+    check('cuidado em excesso (água >100%) tira -5% aos poucos (82 → 77)', careF2.json.garden.flowerProgress === 77, JSON.stringify(careF2.json.garden));
+    const startF = await req('POST', '/api/run/start', { phase: 1 }, tokenF);
+    const wrongF = (DATA.presentedOptions(DATA.QUESTIONS[0], startF.json.runId, 0).correctIndex + 1) % 4;
+    await req('POST', '/api/run/answer', { optionIndex: wrongF, elapsedSeconds: 10 }, tokenF);
+    const meF2 = await req('GET', '/api/me', null, tokenF);
+    check('resposta errada tira -5% da floração (77 → 72, sem zerar)', meF2.json.garden.flowerProgress === 72, JSON.stringify(meF2.json.garden));
+    const ciF = DATA.presentedOptions(DATA.QUESTIONS[1], startF.json.runId, 1).correctIndex;
+    await req('POST', '/api/run/answer', { optionIndex: ciF, elapsedSeconds: 12 }, tokenF);
+    const meF3 = await req('GET', '/api/me', null, tokenF);
+    check('acerto soma +1% na floração (72 → 73)', meF3.json.garden.flowerProgress === 73, JSON.stringify(meF3.json.garden));
+    check('app.js mostra barra de floração e nome no vaso', appJs2.text.includes('flowerBarHTML') && appJs2.text.includes('bench-flower') && appJs2.text.includes('Floração em ~'));
 
     console.log('== Indicar amigos ==');
     const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${cfg.json.baseUrl}`;

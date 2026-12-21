@@ -40,6 +40,8 @@ db.exec(`
     garden_water_level INTEGER,
     garden_fertilizer_level INTEGER,
     garden_dead_cause TEXT,
+    garden_flower_progress REAL,
+    garden_flower_at TEXT,
     email TEXT,
     last_seen_rank INTEGER,
     completed_phase2 INTEGER NOT NULL DEFAULT 0,
@@ -53,7 +55,9 @@ db.exec(`
     garden2_flowered INTEGER NOT NULL DEFAULT 0,
     garden2_water_level INTEGER,
     garden2_fertilizer_level INTEGER,
-    garden2_dead_cause TEXT
+    garden2_dead_cause TEXT,
+    garden2_flower_progress REAL,
+    garden2_flower_at TEXT
   );
   CREATE TABLE IF NOT EXISTS password_resets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -109,6 +113,8 @@ db.exec(`
     ['garden_water_level', 'INTEGER'],
     ['garden_fertilizer_level', 'INTEGER'],
     ['garden_dead_cause', 'TEXT'],
+    ['garden_flower_progress', 'REAL'],
+    ['garden_flower_at', 'TEXT'],
     ['email', 'TEXT'],
     ['last_seen_rank', 'INTEGER'],
     ['completed_phase2', 'INTEGER NOT NULL DEFAULT 0'],
@@ -123,6 +129,8 @@ db.exec(`
     ['garden2_water_level', 'INTEGER'],
     ['garden2_fertilizer_level', 'INTEGER'],
     ['garden2_dead_cause', 'TEXT'],
+    ['garden2_flower_progress', 'REAL'],
+    ['garden2_flower_at', 'TEXT'],
   ];
   for (const [name, type] of gardenCols) {
     if (!cols.includes(name)) db.exec(`ALTER TABLE players ADD COLUMN ${name} ${type}`);

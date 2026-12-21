@@ -293,7 +293,7 @@ function gardenPlantHTML(plant, stage, garden) {
     // ver que está passando do ponto).
     if (garden.state === 'wilted' || garden.state === 'atrisk') {
       if (plant.wilted) return `<img class="garden-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
-      if (plant.stages) return `<img class="garden-img wilted-fx" src="${plant.stages[stage - 1]}" alt="Orquídea murchinha">`;
+      if (plant.stages) return `<img class="garden-img" src="${plant.stages[stage - 1]}" alt="Orquídea murchinha">`;
     }
     if (garden.state === 'flowered' && plant.stages) return `<img class="garden-img" src="${plant.stages[4]}" alt="Orquídea florida no orquidário">`;
     if (plant.stages) return `<img class="garden-img" src="${plant.stages[stage - 1]}" alt="Orquídea do seu orquidário virtual">`;
@@ -310,7 +310,7 @@ function gardenPotImg(plant, stage, garden) {
     if (garden.state === 'dead' && plant.dead) return `<img class="bench-pot-img" src="${plant.dead}" alt="Orquídea morta">`;
     if (garden.state === 'wilted' || garden.state === 'atrisk') {
       if (plant.wilted) return `<img class="bench-pot-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
-      if (plant.stages) return `<img class="bench-pot-img wilted-fx" src="${plant.stages[stage - 1]}" alt="Orquídea murchinha">`;
+      if (plant.stages) return `<img class="bench-pot-img" src="${plant.stages[stage - 1]}" alt="Orquídea murchinha">`;
     }
     if (garden.state === 'flowered' && plant.stages) return `<img class="bench-pot-img" src="${plant.stages[4]}" alt="Orquídea florida no orquidário">`;
     if (plant.stages) return `<img class="bench-pot-img" src="${plant.stages[stage - 1]}" alt="Orquídea do seu orquidário virtual">`;
@@ -327,6 +327,14 @@ function barClass(level) {
   return '';
 }
 
+function flowerBarHTML(g) {
+  const pct = Math.max(0, Math.min(100, g.flowerProgress || 0));
+  const label = g.state === 'flowered' || pct >= 100
+    ? '🌸 Floração: floresceu!'
+    : `🌸 Floração em ~${g.flowerDaysLeft ?? Math.ceil((100 - pct) / 3)} dias`;
+  return `<div class="garden-bar-row flower-row"><span>🌸 Floração</span><div class="garden-bar"><div class="fill-flower" style="width:${pct}%"></div></div><span>${pct}%</span></div>
+      <p class="flower-eta">${label}</p>`;
+}
 function gardenStatusText(g) {
   if (!g) return '';
   if (g.state === 'dead') {
@@ -413,7 +421,6 @@ function playCareAnimation(kind) {
 // vai substituir a exibição depois. O modelo de dados continua por
 // jogador (nada de vaso por planta ainda — isso vem com a Fase 2 /
 // multi-vaso).
-$('btn-garden').onclick = () => { $('home-garden').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('btn-garden-back').onclick = () => renderHome();
 // Fechar o detalhe da planta: no ✕, no botão Fechar, tocando fora do
 // cartão ou com a tecla Esc.
@@ -455,8 +462,11 @@ function renderBench(grid) {
         d.className = 'bench-slot bench-pot';
         d.setAttribute('role', 'button');
         d.setAttribute('tabindex', '0');
-        d.setAttribute('aria-label', 'Ver detalhes da planta');
-        d.innerHTML = gardenPotImg(potPlant, potStage, potGarden);
+        d.setAttribute('aria-label', `Ver detalhes da planta ${potPlant.phase === 2 ? potPlant.name : (potPlant.short || potPlant.name)}`);
+        d.innerHTML = gardenPotImg(potPlant, potStage, potGarden)
+          + `<div class="bench-pot-name">${escapeHtml(potPlant.phase === 2 ? potPlant.name : (potPlant.short || potPlant.name))}</div>`
+          + `<div class="bench-flower" title="Floração ${potGarden.flowerProgress || 0}%"><div style="width:${Math.max(0, Math.min(100, potGarden.flowerProgress || 0))}%"></div></div>`
+          + `<div class="bench-flower-label">🌸 ${potGarden.flowerProgress || 0}%</div>`;
         const ph = n + 1;
         d.onclick = () => openPlantDetail(ph);
         d.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openPlantDetail(ph); } };
@@ -506,7 +516,7 @@ function renderPlantDetail() {
   const stage = selectedGardenPhase === 2 ? me.stage2 : me.stage;
   const stageName = selectedGardenPhase === 2 ? me.stage2Name : me.stageName;
   if (!plant || !g) return;
-  const label = g.state === 'flowered' && plant ? plant.name : 'Sua orquídea';
+  const label = plant.phase === 2 ? plant.name : (plant.short || plant.name);
   const dead = g.state === 'dead';
   const body = $('plant-modal-body');
   body.innerHTML = `
@@ -517,6 +527,7 @@ function renderPlantDetail() {
     <div class="garden-bars">
       <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div class="fill-water ${barClass(g.waterLevel)}" style="width:${Math.min(g.waterLevel, 100)}%"></div></div><span>${g.waterLevel}%</span></div>
       <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div class="fill-feed ${barClass(g.fertilizerLevel)}" style="width:${Math.min(g.fertilizerLevel, 100)}%"></div></div><span>${g.fertilizerLevel}%</span></div>
+      ${flowerBarHTML(g)}
     </div>
     <div class="garden-care">
       <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${careButtonLabel('w', g.waterLevel, selectedGardenPhase)}</button>
@@ -548,7 +559,7 @@ function renderHomeGarden() {
   pots.forEach((pot) => {
     const g = pot.g;
     const dead = g.state === 'dead';
-    const label = g.state === 'flowered' ? pot.plant.name : 'Sua orquídea';
+    const label = pot.plant.phase === 2 ? pot.plant.name : (pot.plant.short || pot.plant.name);
     const d = document.createElement('div');
     d.className = 'home-pot-care';
     d.innerHTML = `
@@ -558,6 +569,7 @@ function renderHomeGarden() {
       <div class="garden-bars">
         <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div class="fill-water ${barClass(g.waterLevel)}" style="width:${Math.min(g.waterLevel, 100)}%"></div></div><span>${g.waterLevel}%</span></div>
         <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div class="fill-feed ${barClass(g.fertilizerLevel)}" style="width:${Math.min(g.fertilizerLevel, 100)}%"></div></div><span>${g.fertilizerLevel}%</span></div>
+        ${flowerBarHTML(g)}
       </div>
       <div class="garden-care">
         <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${careButtonLabel('w', g.waterLevel, pot.phase)}</button>
@@ -601,10 +613,6 @@ function renderHome() {
     ? 'Concluída! Você venceu a Fase 1 🎉'
     : `Você está aqui — ${unlocked} de 5 cartas`;
   renderMap(p, unlocked);
-  $('btn-play').textContent = me.activeRun && me.activeRun.phase === 1 ? '▶ Continuar Fase 1' : '▶ Jogar Fase 1 · Cattleyas';
-  $('btn-play2').textContent = me.activeRun && me.activeRun.phase === 2 ? '▶ Continuar Fase 2'
-    : me.phase2 && !me.phase2.available ? '🔒 Fase 2 · Coelogyne (complete a Fase 1)'
-    : '▶ Jogar Fase 2 · Coelogyne';
 
   show('screen-home');
 }
@@ -634,18 +642,20 @@ function renderRewards() {
 $('btn-rewards').onclick = () => renderRewards();
 $('btn-rewards-back').onclick = () => renderHome();
 
-$('btn-play').onclick = () => {
-  playPhase = 1;
-  if (me.activeRun) startGame();
-  else show('screen-howto');
-};
-$('btn-play2').onclick = () => {
-  playPhase = 2;
+// Entrada das fases pelo mapinha (Felipão, 2026-12-21): sem botões
+// "Jogar Fase 1/2" no menu — a pessoa toca na parada da trilha.
+function openPhase(phase) {
+  playPhase = phase;
+  if (phase === 1) {
+    if (me.activeRun) startGame();
+    else show('screen-howto');
+    return;
+  }
   if (me.activeRun && me.activeRun.phase === 2) return startGame();
   if (!me.phase2 || !me.phase2.available) { alert('Complete as 5 cartas da Fase 1 para abrir a Fase 2.'); return; }
   if (!me.phase2.plantId) return renderMascotChoice('phase2');
   show('screen-howto');
-};
+}
 $('btn-overtake-ok').onclick = () => { $('home-overtake').style.display = 'none'; };
 
 $('btn-howto-play').onclick = startGame;
@@ -724,8 +734,14 @@ $('btn-change-password').onclick = async () => {
 // exatamente sobre ele.
 function renderMap(p, unlocked) {
   const done = !!p.completedChallenge;
-  const cattleyaFlowers = plants.map((pl) => pl.stages && pl.stages[4]).filter(Boolean);
+  const cattleyaFlowers = plants.filter((pl) => (pl.phase || 1) === 1).map((pl) => pl.stages && pl.stages[4]).filter(Boolean);
   const cluster1 = cattleyaFlowers.map((src) => `<img src="${src}" alt="Cattleya">`).join('');
+  // Fase 2 personalizada com as Coelogyne (Felipão, 2026-12-21): arte da
+  // flor de cada espécie — vaso marrom e floração pendente, diferente
+  // das Cattleyas da Fase 1.
+  const coelogyneFlowers = plants.filter((pl) => pl.phase === 2).map((pl) => pl.stages && pl.stages[4]).filter(Boolean);
+  const cluster2 = coelogyneFlowers.map((src) => `<img src="${src}" alt="Coelogyne">`).join('');
+  const phase2Open = done || unlocked >= 5 || (me.phase2 && me.phase2.available);
   // Caminho sinuoso (em % do mapa): começa no topo, passa pela bolinha
   // da Fase 1 (26%, 23%), serpenteia até a bolinha da Fase 2 (74%, 69%)
   // e termina embaixo. As paradas ficam centradas nesses pontos.
@@ -736,28 +752,33 @@ function renderMap(p, unlocked) {
     <path d="${pathD}" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="0.1 2.2" stroke-linecap="round"/>
   </svg>`;
   // Parada 1: o desafio das Cattleyas (Fase 1)
-  html += `<div class="path-stop node-1">
-    <div class="path-stop-inner">
-      <div class="trail-cluster">${cluster1}</div>
-      ${!done ? '<div class="path-here">📍 Você está aqui</div>' : ''}
-      <div class="path-node${!done ? ' next' : ''}"><span class="big-q">${done ? '✅' : '🌸'}</span></div>
-      <div class="path-label">Fase 1 · Cattleyas</div>
-      <div class="path-sub">${done ? 'Concluída! 🎉' : `${unlocked} de 5 cartas`}</div>
-    </div>
-  </div>`;
+  html += `<button type="button" class="path-stop node-1" data-phase="1" aria-label="Jogar Fase 1, Cattleyas">
+    <span class="path-stop-inner">
+      <span class="trail-cluster">${cluster1}</span>
+      ${!done ? '<span class="path-here">📍 Você está aqui</span>' : ''}
+      <span class="path-node${!done ? ' next' : ''}"><span class="big-q">${done ? '✅' : '🌸'}</span></span>
+      <span class="path-label">Fase 1 · Cattleyas</span>
+      <span class="path-sub">${done ? 'Concluída! 🎉' : `${unlocked} de 5 cartas`}</span>
+      <span class="path-play">▶ Toque para jogar</span>
+    </span>
+  </button>`;
   // Parada 2: Coelogyne (Fase 2)
   const unlocked2 = plants.filter((pl) => pl.phase === 2 && p.unlockedCards.includes(pl.id)).length;
   const done2 = !!p.completedPhase2;
-  html += `<div class="path-stop node-2${done || unlocked >= 5 ? '' : ' locked'}">
-    <div class="path-stop-inner">
-      <img class="trail-cluster-img" src="/assets/trilha-misterio.png" alt="Coelogyne da Fase 2">
-      ${done && !done2 ? '<div class="path-here">📍 Você está aqui</div>' : ''}
-      <div class="path-node fase2"><span class="big-q">${done2 ? '✅' : '🌿'}</span></div>
-      <div class="path-label">Fase 2 · Coelogyne</div>
-      <div class="path-sub">${done2 ? 'Concluída! 🎉' : `${unlocked2} de 4 cartas`}</div>
-    </div>
-  </div>`;
+  html += `<button type="button" class="path-stop node-2${phase2Open ? '' : ' locked'}" data-phase="2" aria-label="Jogar Fase 2, Coelogyne">
+    <span class="path-stop-inner">
+      <span class="trail-cluster trail-cluster-coelogyne">${cluster2}</span>
+      ${done && !done2 ? '<span class="path-here">📍 Você está aqui</span>' : ''}
+      <span class="path-node fase2"><span class="big-q">${done2 ? '✅' : phase2Open ? '🌿' : '🔒'}</span></span>
+      <span class="path-label">Fase 2 · Coelogyne</span>
+      <span class="path-sub">${done2 ? 'Concluída! 🎉' : `${unlocked2} de 4 cartas`}</span>
+      <span class="path-play">${phase2Open ? '▶ Toque para jogar' : '🔒 Complete a Fase 1'}</span>
+    </span>
+  </button>`;
   $('map-path').innerHTML = html;
+  $('map-path').querySelectorAll('.path-stop[data-phase]').forEach((b) => {
+    b.onclick = () => openPhase(Number(b.getAttribute('data-phase')));
+  });
 }
 $('btn-ranking').onclick = () => renderRanking('screen-home');
 $('btn-refer').onclick = referFriends;
