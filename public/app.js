@@ -463,10 +463,11 @@ function renderBench(grid) {
         d.setAttribute('role', 'button');
         d.setAttribute('tabindex', '0');
         d.setAttribute('aria-label', `Ver detalhes da planta ${potPlant.phase === 2 ? potPlant.name : (potPlant.short || potPlant.name)}`);
-        d.innerHTML = gardenPotImg(potPlant, potStage, potGarden)
-          + `<div class="bench-pot-name">${escapeHtml(potPlant.phase === 2 ? potPlant.name : (potPlant.short || potPlant.name))}</div>`
-          + `<div class="bench-flower" title="Floração ${potGarden.flowerProgress || 0}%"><div style="width:${Math.max(0, Math.min(100, potGarden.flowerProgress || 0))}%"></div></div>`
-          + `<div class="bench-flower-label">🌸 ${potGarden.flowerProgress || 0}%</div>`;
+        // Bancada limpa (Felipão, 2026-12-21): só a planta assentada na
+        // prateleira — sem nome e sem barrinha aqui (eles ficavam entre
+        // o vaso e a tábua e a planta parecia voando). Nome, barra de
+        // floração, água, adubo e regar/adubar aparecem ao tocar no vaso.
+        d.innerHTML = gardenPotImg(potPlant, potStage, potGarden);
         const ph = n + 1;
         d.onclick = () => openPlantDetail(ph);
         d.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openPlantDetail(ph); } };
@@ -543,44 +544,12 @@ function renderPlantDetail() {
 
 // Orquidário virtual na tela inicial (Felipão, 2026-12-21): com a
 // Fase 2, o cartão da orquídea única da Fase 1 saiu da inicial. Aqui
-// fica a bancada com os vasos ganhos (Fase 1 e Fase 2) e o cultivo de
-// cada vaso ali mesmo — estágio, barrinhas e regar/adubar por vaso.
+// fica só a bancada limpa com os vasos ganhos (Fase 1 e Fase 2),
+// assentados na prateleira. Nome, barra de floração, água, adubo e
+// regar/adubar de cada vaso aparecem ao tocar no vaso (detalhe).
 // Coelogyne bebe o dobro: drena 40%/dia e regar soma +20%.
 function renderHomeGarden() {
-  const p = me.player;
-  const has = renderBench($('home-garden-grid'));
-  const care = $('home-garden-care');
-  care.innerHTML = '';
-  if (!has) return;
-  const pots = [
-    { phase: 1, plant: plantById(p.mascotPlantId), g: me.garden, stageName: me.stageName },
-    { phase: 2, plant: p.phase2PlantId ? plantById(p.phase2PlantId) : null, g: me.garden2, stageName: me.stage2Name },
-  ].filter((pot) => pot.plant && pot.g);
-  pots.forEach((pot) => {
-    const g = pot.g;
-    const dead = g.state === 'dead';
-    const label = pot.plant.phase === 2 ? pot.plant.name : (pot.plant.short || pot.plant.name);
-    const d = document.createElement('div');
-    d.className = 'home-pot-care';
-    d.innerHTML = `
-      <div class="stage-name" style="text-align:center">Fase ${pot.phase} · ${pot.stageName} — ${escapeHtml(label)}</div>
-      <p style="text-align:center;margin:6px 0">${escapeHtml(gardenStatusText(g))}</p>
-      ${dead ? '<p class="garden-dead">Jogue novamente para ganhar outra orquídea</p>' : `
-      <div class="garden-bars">
-        <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div class="fill-water ${barClass(g.waterLevel)}" style="width:${Math.min(g.waterLevel, 100)}%"></div></div><span>${g.waterLevel}%</span></div>
-        <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div class="fill-feed ${barClass(g.fertilizerLevel)}" style="width:${Math.min(g.fertilizerLevel, 100)}%"></div></div><span>${g.fertilizerLevel}%</span></div>
-        ${flowerBarHTML(g)}
-      </div>
-      <div class="garden-care">
-        <button class="btn-secondary" type="button" data-kind="w" ${g.canWater ? '' : 'disabled'}>${careButtonLabel('w', g.waterLevel, pot.phase)}</button>
-        <button class="btn-secondary" type="button" data-kind="f" ${g.canFeed ? '' : 'disabled'}>${careButtonLabel('f', g.fertilizerLevel, pot.phase)}</button>
-      </div>`}
-    `;
-    d.querySelectorAll('button[data-kind]').forEach((b) => {
-      b.onclick = () => gardenCare(b.getAttribute('data-kind'), pot.phase);
-    });
-    care.appendChild(d);
-  });
+  renderBench($('home-garden-grid'));
 }
 
 function renderHome() {

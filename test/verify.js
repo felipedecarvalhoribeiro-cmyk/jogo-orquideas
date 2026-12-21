@@ -353,12 +353,12 @@ async function waitReady() {
     console.log('== Orquidário virtual (visão) ==');
     check('orquidário virtual na inicial, sem botão dele no menu (Felipão, 2026-12-21)', !home.text.includes('id="btn-garden"') && home.text.includes('Meu orquidário virtual') && home.text.includes('id="screen-garden"') && home.text.includes('id="garden-grid"'));
     check('sem botões Jogar Fase 1/2: entrada pelo mapinha clicável', !home.text.includes('id="btn-play"') && !home.text.includes('id="btn-play2"') && home.text.includes('Toque numa fase do mapinha para jogar') && appJs2.text.includes('openPhase') && appJs2.text.includes('data-phase') && appJs2.text.includes('Toque para jogar'));
-    check('mapinha fase 2 personalizado com Coelogyne e nome em cada vaso', appJs2.text.includes('trail-cluster-coelogyne') && appJs2.text.includes('bench-pot-name'));
+    check('mapinha fase 2 personalizado com Coelogyne; bancada limpa sem nome/barrinha (Felipão, 2026-12-21)', appJs2.text.includes('trail-cluster-coelogyne') && !appJs2.text.includes('bench-pot-name') && !appJs2.text.includes('bench-flower'));
     check('app.js renderiza a visão do orquidário (grade, pronta para vários vasos)', appJs2.text.includes('renderGardenView') && appJs2.text.includes('garden-grid') && appJs2.text.includes('bench-pot'));
     // Detalhe da planta (Mestre, 2026-12-09): a bancada mostra só o vaso;
     // tocar nele abre o detalhe com nome, estágio, barrinhas e botões.
     check('tocar no vaso abre o detalhe da planta (nome, barrinhas e botões)', appJs2.text.includes('openPlantDetail') && appJs2.text.includes('plant-modal') && appJs2.text.includes('renderPlantDetail') && appJs2.text.includes('gardenStatusText(g)'));
-    check('visão usa a arte de estágio e o estado do jardim (murchinha/morta/nome no vaso)', appJs2.text.includes('gardenPlantHTML(plant, stage, g)') && appJs2.text.includes('renderHomeGarden') && appJs2.text.includes('home-garden-grid') && appJs2.text.includes('gardenStatusText(g)') && appJs2.text.includes('bench-pot-name'));
+    check('visão usa a arte de estágio e o estado do jardim (murchinha/morta; nome só no detalhe ao clicar)', appJs2.text.includes('gardenPlantHTML(plant, stage, g)') && appJs2.text.includes('renderHomeGarden') && appJs2.text.includes('home-garden-grid') && appJs2.text.includes('gardenStatusText(g)') && appJs2.text.includes('openPlantDetail(ph)') && !home.text.includes('home-garden-care'));
 
     console.log('== Animação de regar/adubar ==');
     check('app.js tem a animação de cuidado (gotas e grânulos)', appJs2.text.includes('playCareAnimation') && appJs2.text.includes('fx-drop') && appJs2.text.includes('fx-granule') && appJs2.text.includes('💧'));
@@ -660,7 +660,7 @@ async function waitReady() {
     await req('POST', '/api/run/answer', { optionIndex: ciF, elapsedSeconds: 12 }, tokenF);
     const meF3 = await req('GET', '/api/me', null, tokenF);
     check('acerto soma +1% na floração (72 → 73)', meF3.json.garden.flowerProgress === 73, JSON.stringify(meF3.json.garden));
-    check('app.js mostra barra de floração e nome no vaso', appJs2.text.includes('flowerBarHTML') && appJs2.text.includes('bench-flower') && appJs2.text.includes('Floração em ~'));
+    check('app.js mostra barra de floração no detalhe ao clicar (não na bancada)', appJs2.text.includes('flowerBarHTML(g)') && !appJs2.text.includes('bench-flower') && appJs2.text.includes('Floração em ~'));
 
     console.log('== Indicar amigos ==');
     const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${cfg.json.baseUrl}`;

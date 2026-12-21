@@ -183,7 +183,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .garden-care button { flex: 1; max-width: 170px; font-size: 17px; }
 .garden-bars { margin: 8px 0; }
 .garden-bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 15px; font-weight: 700; }
-.garden-bar-row span:first-child { width: 74px; text-align: left; }
+.garden-bar-row span:first-child { width: 94px; text-align: left; }
 .garden-bar { flex: 1; height: 14px; background: #fff; border: 2px solid var(--dark); border-radius: 8px; overflow: hidden; }
 .garden-bar > div { height: 100%; border-radius: 6px; }
 #bar-water { background: #4fc3f7; }
@@ -267,7 +267,7 @@ button:disabled { opacity: 0.55; cursor: default; }
   background: #f4efc9; border-style: dashed;
   min-height: 120px; display: flex; align-items: center; justify-content: center;
 }
-.bench-empty-label { font-size: 13px; font-weight: 800; color: var(--muted-dark); text-align: center; }
+.bench-empty-label { font-size: 13px; opacity: 0.55; font-weight: 800; color: var(--muted-dark); text-align: center; }
 /* Detalhe da planta (Mestre, 2026-12-09): abre ao tocar no vaso na
    bancada. A bancada fica limpa (só o vaso); nome, estágio, estado,
    barrinhas e botões de cuidado ficam aqui. */
@@ -486,8 +486,6 @@ button {
 #screen-home .home-garden-title { margin: 4px 0 2px; }
 #screen-home .home-garden-intro { text-align: center; margin: 4px 0 8px; font-size: 16px; }
 #screen-home .home-garden-empty { text-align: center; font-weight: 700; font-size: 17px; margin: 12px 0; }
-#screen-home .home-pot-care { border-top: 2px solid var(--dark); padding-top: 10px; margin-top: 12px; }
-#screen-home .home-pot-care:first-child { border-top: none; margin-top: 0; }
 #home-garden { position: relative; }
 #screen-home .stage-name {
   font-family: 'Archivo', Arial, sans-serif; font-weight: 800;
@@ -520,18 +518,13 @@ button.path-stop:focus-visible { outline: 4px solid var(--dark); outline-offset:
 .path-stop.locked .path-play { background: #7a97a8; color: #fff; }
 .path-label { font-family: 'Archivo', Arial, sans-serif; font-weight: 800; text-transform: none; letter-spacing: 0; font-size: 17px; }
 .trail-cluster-coelogyne img { width: 38px; height: 52px; object-fit: contain; object-position: bottom; }
-.bench-pot { flex-direction: column; }
-.bench-pot-name { margin-top: 8px; background: rgba(255,254,244,0.95); color: var(--dark); border: 2px solid var(--dark); border-radius: 10px; padding: 4px 6px; font-family: 'Archivo', Arial, sans-serif; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: center; max-width: 100%; }
 #home-garden .bench { gap: 10px; padding: 12px 12px 14px; }
-#home-garden .bench-pot, #home-garden .bench-empty { min-height: 78px; }
-#home-garden .bench-pot-img { max-height: 92px; }
+#home-garden .bench-pot, #home-garden .bench-empty { min-height: 104px; }
+#home-garden .bench-pot-img { max-height: 104px; }
 #home-garden .bench-plank { height: 12px; }
 #home-garden .garden-grid { margin: 6px 0; }
 .fill-flower { background: #e91e63; height: 100%; border-radius: 6px; transition: width 0.4s ease; }
 .flower-eta { text-align: center; font-weight: 800; font-size: 15px; color: var(--dark); margin: 2px 0 6px; }
-.bench-flower { width: 100%; height: 10px; background: #fff; border: 2px solid var(--dark); border-radius: 6px; overflow: hidden; margin-top: 6px; }
-.bench-flower > div { height: 100%; background: #e91e63; }
-.bench-flower-label { font-weight: 800; font-size: 13px; color: var(--dark); text-align: center; margin-top: 2px; }
 /* Ajuste fino da prévia: mapinha cabe inteiro, menu em 3, bancada menor. */
 #screen-home .path { height: 470px; }
 .path-stop { width: 158px; }
@@ -547,6 +540,10 @@ button.path-stop:focus-visible { outline: 4px solid var(--dark); outline-offset:
 .home-menu-grid button { font-size: 15px; padding: 12px 4px; }
 .home-menu-quiet { grid-template-columns: 1fr 1fr; }
 .home-menu-quiet button { font-size: 16px; }
-#home-garden .bench-pot-img { max-height: 70px; }
-#home-garden .bench-pot, #home-garden .bench-empty { min-height: 60px; }
-.bench-flower-label { position: relative; z-index: 2; background: rgba(255,254,244,0.9); border-radius: 8px; padding: 0 6px; }
+#home-garden .bench-pot-img { max-height: 104px; }
+#home-garden .bench-pot, #home-garden .bench-empty { min-height: 104px; }
+
+/* Bancada limpa (Felipão, 2026-12-21): só a planta assentada na tábua,
+   sem nome nem barrinha na prateleira — nome, floração, água, adubo e
+   regar/adubar aparecem ao tocar no vaso. */
+.bench-pot { align-items: flex-end; justify-content: center; }
