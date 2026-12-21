@@ -356,7 +356,7 @@ async function waitReady() {
     // Detalhe da planta (Mestre, 2026-12-09): a bancada mostra só o vaso;
     // tocar nele abre o detalhe com nome, estágio, barrinhas e botões.
     check('tocar no vaso abre o detalhe da planta (nome, barrinhas e botões)', appJs2.text.includes('openPlantDetail') && appJs2.text.includes('plant-modal') && appJs2.text.includes('renderPlantDetail') && appJs2.text.includes('gardenStatusText(g)'));
-    check('visão usa a arte de estágio e o estado do jardim (murchinha/morta/nome só com flor)', appJs2.text.includes('gardenPlantHTML(plant, me.stage, g)') && appJs2.text.includes('gardenStatusText(g)') && appJs2.text.includes('Sua orquídea'));
+    check('visão usa a arte de estágio e o estado do jardim (murchinha/morta/nome só com flor)', appJs2.text.includes('gardenPlantHTML(plant, stage, g)') && appJs2.text.includes('renderHomeGarden') && appJs2.text.includes('home-garden-grid') && appJs2.text.includes('gardenStatusText(g)') && appJs2.text.includes('Sua orquídea'));
 
     console.log('== Animação de regar/adubar ==');
     check('app.js tem a animação de cuidado (gotas e grânulos)', appJs2.text.includes('playCareAnimation') && appJs2.text.includes('fx-drop') && appJs2.text.includes('fx-granule') && appJs2.text.includes('💧'));
@@ -406,7 +406,7 @@ async function waitReady() {
     const feedBoth = await req('POST', '/api/garden/feed', {}, tokenA);
     check('adubo em 150% com a água em 150%: planta morre', feedBoth.status === 200 && feedBoth.json.garden && feedBoth.json.garden.waterLevel === 150 && feedBoth.json.garden.fertilizerLevel === 150 && feedBoth.json.garden.state === 'dead' && feedBoth.json.garden.deadCause === 'excess', JSON.stringify(feedBoth.json && feedBoth.json.garden));
     // Cliente: barrinha amarela/vermelha, aviso de excesso e botão com incremento.
-    check('app.js tem a cor da barrinha, o aviso de excesso e o incremento no botão', appJs2.text.includes('barClass') && appJs2.text.includes("'warn'") && appJs2.text.includes("'over'") && appJs2.text.includes('Excesso de água') && appJs2.text.includes('Regar (+10%)') && appJs2.text.includes('Adubar (+20%)'));
+    check('app.js tem a cor da barrinha, o aviso de excesso e o incremento no botão', appJs2.text.includes('barClass') && appJs2.text.includes("'warn'") && appJs2.text.includes("'over'") && appJs2.text.includes('Excesso de água') && appJs2.text.includes('Regar (+${phase === 2 ? 20 : 10}%)') && appJs2.text.includes('Adubar (+20%)'));
     check('style.css tem amarelo e vermelho para a barrinha de excesso', styleCss.text.includes('.warn') && styleCss.text.includes('.over') && styleCss.text.includes('#ffc107') && styleCss.text.includes('#e53935'));
     // Cliente: o visual de murcha no 'atrisk' vale para TODAS as plantas
     // (Mestre, 2026-12-09) — a Irene usa a foto de murchinha; Helen,
@@ -633,8 +633,8 @@ async function waitReady() {
     check('Coelogyne floresceu no 2º vaso', me2b.json && me2b.json.garden2 && me2b.json.garden2.state === 'flowered', JSON.stringify(me2b.json && me2b.json.garden2));
     const waterFase2 = await req('POST', '/api/garden2/water', {}, tokenA);
     check('regar Coelogyne soma +20% (dobro da Cattleya)', waterFase2.status === 200 && waterFase2.json.garden && waterFase2.json.garden.waterLevel === 120, JSON.stringify(waterFase2.json));
-    const placeholder = await req('GET', '/assets/coelogyne-flaccida-flor.svg');
-    check('placeholder de arte Coelogyne servido e marcado', placeholder.status === 200 && placeholder.text.includes('ARTE PENDENTE'));
+    const arte = await req('GET', '/assets/coelogyne-flaccida-flor.png');
+    check('arte real Coelogyne servida (PNG)', arte.status === 200);
 
     console.log('== Indicar amigos ==');
     const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${cfg.json.baseUrl}`;

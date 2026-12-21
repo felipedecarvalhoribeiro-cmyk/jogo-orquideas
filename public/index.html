@@ -81,19 +81,11 @@
       <img src="/assets/marca.jpg" alt="Mais Orquídeas">
       <div class="brand-tag">#maisorquideas</div>
     </div>
-    <div class="card">
-      <div class="mascot-box" id="home-mascot"></div>
-      <p id="garden-dead" class="garden-dead" style="display:none">Jogue novamente para ganhar outra orquídea</p>
-      <div class="stage-name" id="home-stage" style="text-align:center"></div>
-      <p id="garden-status" style="text-align:center;margin:6px 0"></p>
-      <div class="garden-bars" id="garden-bars">
-        <div class="garden-bar-row"><span>💧 Água</span><div class="garden-bar"><div id="bar-water" style="width:100%"></div></div><span id="bar-water-pct">100%</span></div>
-        <div class="garden-bar-row"><span>🌿 Adubo</span><div class="garden-bar"><div id="bar-feed" style="width:100%"></div></div><span id="bar-feed-pct">100%</span></div>
-      </div>
-      <div class="garden-care" id="garden-care">
-        <button class="btn-secondary" id="btn-water" type="button">💧 Regar</button>
-        <button class="btn-secondary" id="btn-feed" type="button">🌿 Adubar</button>
-      </div>
+    <div class="card" id="home-garden">
+      <h2 class="home-garden-title">🌿 Meu orquidário virtual</h2>
+      <p class="home-garden-intro">Suas orquídeas ganhadas moram aqui. Toque num vaso para ver a planta e cuide de cada uma nos botões abaixo.</p>
+      <div class="garden-grid" id="home-garden-grid"></div>
+      <div id="home-garden-care"></div>
       <div class="progress"><div id="home-progress" style="width:0%"></div></div>
       <p style="text-align:center;margin:4px 0" id="home-cards-count"></p>
       <p style="text-align:center;margin:4px 0;font-weight:700" id="home-rank"></p>
@@ -102,15 +94,21 @@
       <p id="home-overtake-text"></p>
       <button class="btn-ghost" id="btn-overtake-ok" type="button">Entendi, vou jogar de novo!</button>
     </div>
-    <button class="btn-primary" id="btn-play" type="button">▶ Jogar Fase 1 · Cattleyas</button>
-    <button class="btn-secondary" id="btn-play2" type="button">▶ Jogar Fase 2 · Coelogyne</button>
-    <button class="btn-danger" id="btn-abandon" type="button" style="display:none">🔁 Começar de novo</button>
-    <button class="btn-secondary" id="btn-last-result" type="button" style="display:none">📝 Ver o que errei na última partida</button>
-    <button class="btn-secondary" id="btn-ranking" type="button">🏆 Ver o ranking</button>
-    <button class="btn-secondary" id="btn-garden" type="button">🌿 Meu orquidário virtual</button>
-    <button class="btn-secondary" id="btn-rewards" type="button">🃏 Recompensas</button>
-    <button class="btn-ghost" id="btn-refer" type="button">📣 Indicar amigos</button>
-    <button class="btn-ghost" id="btn-account" type="button">⚙️ Minha conta</button>
+    <nav class="home-menu" aria-label="Menu do jogo">
+      <button class="btn-primary" id="btn-play" type="button">▶ Jogar Fase 1 · Cattleyas</button>
+      <button class="btn-primary btn-play2" id="btn-play2" type="button">▶ Jogar Fase 2 · Coelogyne</button>
+      <button class="btn-danger" id="btn-abandon" type="button" style="display:none">🔁 Começar de novo</button>
+      <div class="home-menu-grid">
+        <button class="btn-secondary" id="btn-ranking" type="button">🏆 Ranking</button>
+        <button class="btn-secondary" id="btn-garden" type="button">🌿 Orquidário virtual</button>
+        <button class="btn-secondary" id="btn-rewards" type="button">🃏 Recompensas</button>
+        <button class="btn-secondary" id="btn-last-result" type="button" style="display:none">📝 O que errei</button>
+      </div>
+      <div class="home-menu-grid home-menu-quiet">
+        <button class="btn-ghost" id="btn-refer" type="button">📣 Indicar amigos</button>
+        <button class="btn-ghost" id="btn-account" type="button">⚙️ Minha conta</button>
+      </div>
+    </nav>
     <div id="account-box" style="display:none">
       <div class="card">
         <h2>Minha conta</h2>

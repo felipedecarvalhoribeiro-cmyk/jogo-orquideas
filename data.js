@@ -276,17 +276,16 @@ for (let block = 1; block <= 5; block++) {
 // novo do orquidário). Mesma estrutura da fase 1: 3 acertos de cultivo =
 // 1 carta, ataque de praga depois de cada bloco sem contar nos 3.
 // Coelogyne: 2x mais água que Cattleya, semiterrestre (vaso marrom),
-// floração pendente (cascata). Artes reais ainda NÃO existem: os caminhos
-// abaixo são placeholders SVG claramente marcados (7 por espécie: semente,
-// mudinha, adulta, botão, flor, murcha, morta; a carta usa a arte da flor
-// até a arte da carta ser criada).
+// floração pendente (cascata). Artes reais criadas em 2026-12-21 a partir
+// das fotos de floração do Drive (7 por espécie: semente, mudinha, adulta,
+// botão, flor, murcha, morta; a carta usa a arte da flor).
 function coelogynePlant(id, name, short, flowerColor, lipColor) {
   const base = `/assets/coelogyne-${id}`;
   return {
-    id, name, short, phase: 2, waterFactor: 2, pot: 'marrom', placeholderArt: true,
-    photo: `${base}-flor.svg`, flowerColor, lipColor,
-    stages: [`${base}-semente.svg`, `${base}-mudinha.svg`, `${base}-adulta.svg`, `${base}-botao.svg`, `${base}-flor.svg`],
-    wilted: `${base}-murcha.svg`, dead: `${base}-morta.svg`,
+    id, name, short, phase: 2, waterFactor: 2, pot: 'marrom', placeholderArt: false,
+    photo: `${base}-flor.png`, flowerColor, lipColor,
+    stages: [`${base}-semente.png`, `${base}-mudinha.png`, `${base}-adulta.png`, `${base}-botao.png`, `${base}-flor.png`],
+    wilted: `${base}-murcha.png`, dead: `${base}-morta.png`,
   };
 }
 const COELOGYNE_PLANTS = [
