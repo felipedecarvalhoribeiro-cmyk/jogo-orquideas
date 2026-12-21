@@ -176,13 +176,35 @@ function gardenState(player, waterDrain = 20) {
   // +2% por cuidado certo (1x/dia cada), +1% por acerto no quiz,
   // -5% por resposta errada ou cuidado em excesso (nível já >100%).
   // 100% = floresceu (junto com gabarito e 4 semanas de cuidado).
-  const storedProgress = player.garden_flower_progress == null
-    ? (player.garden_flowered ? 100 : 0) : player.garden_flower_progress;
-  const progressDays = daysSince(player.garden_flower_at || plantAt) || 0;
+  // Migração de jogador antigo (bug Chia Lin florida com barra 0%,
+  // 2026-12-21): quem já gabaritou/floresceu antes da coluna da barra
+  // existir tem garden_flower_progress NULL. Sem tratamento, a barra
+  // nascia 0 — e pior: o decaimento era calculado desde o plantio
+  // (âncora antiga), despencando uma planta florida pra 0 no primeiro
+  // acesso. Correção: progresso NULL + gabarito/flor = nasce 100, sem
+  // decaimento retroativo (a contagem começa agora), e a barra tem
+  // piso coerente com o estágio já alcançado (botão 75, adulta 50,
+  // mudinha 25) — planta em estágio avançado nunca mostra 0%.
+  const bestCorrect = player.garden_best_correct ?? player.best_correct ?? 0;
+  const completedPhase = player.garden_completed ?? player.completed_challenge;
+  const stageFloor = bestCorrect >= 9 ? 75 : bestCorrect >= 6 ? 50 : bestCorrect >= 3 ? 25 : 0;
+  const migrating = player.garden_flower_progress == null;
+  // Quem já passou pelo bug teve 0 gravado por cima de uma planta antiga
+  // gabaritada (progresso zerado muito depois do plantio): restaura 100.
+  // Vaso novo legítimo tem plantio e progresso na mesma hora, não entra.
+  const corruptedZero = !migrating && completedPhase && player.garden_flower_progress <= 0
+    && plantAt && player.garden_flower_at
+    && (new Date(player.garden_flower_at) - new Date(plantAt)) > 86400000;
+  const storedProgress = migrating || corruptedZero
+    ? (player.garden_flowered || completedPhase ? 100 : stageFloor)
+    : player.garden_flower_progress;
+  const progressDays = migrating || corruptedZero ? 0 : (daysSince(player.garden_flower_at || plantAt) || 0);
   const stressed = waterLevel === 0 || fertilizerLevel === 0 || waterLevel >= 150 || fertilizerLevel >= 150;
   let flowerProgressExact = (player.garden_flowered || streak >= 4) && !stressed
     ? 100
     : Math.max(0, Math.min(stressed ? 90 : 100, storedProgress + (stressed ? -2 : 3) * progressDays));
+  flowerProgressExact = Math.max(flowerProgressExact,
+    player.garden_flowered || streak >= 4 ? (stressed ? 90 : 100) : stageFloor);
   const base = {
     streak, waterLevel, fertilizerLevel, wateredToday, fedToday,
     flowerProgress: Math.round(flowerProgressExact),
@@ -239,6 +261,8 @@ function garden2View(player) {
     garden_dead_cause: player.garden2_dead_cause,
     garden_flower_progress: player.garden2_flower_progress,
     garden_flower_at: player.garden2_flower_at,
+    garden_best_correct: player.best_correct2,
+    garden_completed: player.completed_phase2,
   };
 }
 async function refreshGarden(player, phase = 1) {

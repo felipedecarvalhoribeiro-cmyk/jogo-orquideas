@@ -698,6 +698,43 @@ async function waitReady() {
     check('acerto soma +1% na floração (72 → 73)', meF3.json.garden.flowerProgress === 73, JSON.stringify(meF3.json.garden));
     check('app.js mostra barra de floração no detalhe ao clicar (não na bancada)', appJs2.text.includes('flowerBarHTML(g)') && !appJs2.text.includes('bench-flower') && appJs2.text.includes('Floração em ~'));
 
+    console.log('== Bug: planta florida com barra 0% (migração, Felipão 2026-12-21) ==');
+    // Jogador antigo: gabaritou e floresceu antes da coluna da barra
+    // existir (progresso NULL, plantio há 60 dias). A barra nasce 100,
+    // sem decaimento retroativo desde o plantio.
+    const regOld = await req('POST', '/api/auth/register', { name: 'Antigo Teste', phone: '(31) 98765-0003', password: 'teste123' });
+    const tokenOld = regOld.json.token;
+    await req('POST', '/api/mascot', { plantId: 'chia' }, tokenOld);
+    setGarden(`UPDATE players SET completed_challenge = 1, best_correct = 15,
+      garden_flowered = 1, garden_flower_progress = NULL, garden_flower_at = NULL,
+      garden_plant_at = ?, garden_water_level = 100, garden_fertilizer_level = 100,
+      garden_watered_at = ?, garden_fed_at = ? WHERE id = ?`,
+      [daysAgo(60), new Date().toISOString(), new Date().toISOString(), regOld.json.player.id]);
+    const meOld = await req('GET', '/api/me', null, tokenOld);
+    check('migração: Chia florida antiga nasce com barra 100% (nunca 0% com flor aberta)',
+      meOld.json.garden.state === 'flowered' && meOld.json.garden.flowerProgress === 100 && meOld.json.stage === 5,
+      JSON.stringify(meOld.json.garden) + ' stage=' + meOld.json.stage);
+    // Quem já passou pelo bug: 0 gravado por cima de planta antiga
+    // gabaritada é restaurado para 100.
+    setGarden('UPDATE players SET garden_flowered = 0, garden_flower_progress = 0, garden_flower_at = ? WHERE id = ?',
+      [new Date().toISOString(), regOld.json.player.id]);
+    const meOld2 = await req('GET', '/api/me', null, tokenOld);
+    check('bug já gravado (0 em planta antiga gabaritada) é restaurado pra 100%',
+      meOld2.json.garden.flowerProgress === 100 && meOld2.json.garden.state === 'flowered',
+      JSON.stringify(meOld2.json.garden));
+    // Estágio avançado sem gabarito: piso coerente com o botão (75%).
+    const regStage = await req('POST', '/api/auth/register', { name: 'Botao Teste', phone: '(31) 98765-0004', password: 'teste123' });
+    const tokenStage = regStage.json.token;
+    await req('POST', '/api/mascot', { plantId: 'chia' }, tokenStage);
+    setGarden(`UPDATE players SET best_correct = 9, garden_flower_progress = 0,
+      garden_flower_at = ?, garden_plant_at = ?, garden_water_level = 100,
+      garden_fertilizer_level = 100, garden_watered_at = ?, garden_fed_at = ? WHERE id = ?`,
+      [new Date().toISOString(), new Date().toISOString(), new Date().toISOString(), new Date().toISOString(), regStage.json.player.id]);
+    const meStage = await req('GET', '/api/me', null, tokenStage);
+    check('estágio botão (9 acertos) tem piso de 75% na barra, nunca 0%',
+      meStage.json.garden.flowerProgress === 75 && meStage.json.stage === 4,
+      JSON.stringify(meStage.json.garden) + ' stage=' + meStage.json.stage);
+
     console.log('== Banco de perguntas e sorteio por partida (Felipão, 2026-12-21) ==');
     check('banco fase 1: 30 perguntas (15 + 15 novas), 6 por planta',
       DATA.QUESTIONS.length === 30 && DATA.UNLOCK_ORDER.every((id) => DATA.QUESTIONS.filter((q) => q.plantId === id).length === 6));
