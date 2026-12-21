@@ -26,7 +26,7 @@ const {
   COELOGYNE_PLANTS,
   ALL_PLANTS,
   PHASES,
-  COUPON_CODE,
+  couponCodeFor,
   buildSteps,
   unlockOrderFor,
   POINTS,
@@ -864,7 +864,7 @@ async function handleApi(req, res, pathname) {
       }
       finished = {
         phase, perfect, flowered: !!flowered, prize,
-        prizeCode: prize ? COUPON_CODE : null,
+        prizeCode: prize ? couponCodeFor() : null,
         correctCount: quizCorrect, quizCorrect, pestCorrect,
         ...totals, totalSteps: steps.length,
         points, elapsedSeconds: elapsed,

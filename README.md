@@ -8,8 +8,10 @@ orquidário (2x mais água que a Cattleya, vaso marrom, floração pendente).
 Regra (2026-12-21): 3 acertos de cultivo = 1 carta; o ataque de praga vem
 depois do bloco e NÃO conta nos 3 da próxima carta. Gabarito = todas as
 perguntas certas E todas as pragas resolvidas. O cupom de 15% (código
-DESAFIO15, criado na loja) só vale para quem gabaritar as DUAS fases, uma
-única vez. Artes da Coelogyne ainda são placeholders marcados
+DESAFIO15, criado na loja, válido até 25/12/2026) só vale para quem
+gabaritar as DUAS fases, uma única vez. Depois de 25/12 a exibição desliga
+sozinha (`COUPON_UNTIL` em data.js / ambiente; `off` desliga na hora) sem
+apagar a lógica de gabarito. Artes da Coelogyne ainda são placeholders marcados
 (`public/assets/coelogyne-*.svg`, 7 por espécie) aguardando a arte real.
 Status: correção + fase 2 prontas localmente, NÃO publicadas — aguardando
 o Felipão ver antes do deploy.

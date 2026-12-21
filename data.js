@@ -440,6 +440,17 @@ function presentedOptions(item, runId, stepIndex) {
 }
 
 const COUPON_CODE = 'DESAFIO15'; // 15%, só gabaritando as duas fases
+// Validade do cupom (Felipão, 2026-12-21): até 25/12/2026; nessa data sai
+// do jogo. Para desligar a exibição sem apagar a lógica de gabarito das
+// duas fases: COUPON_UNTIL=off (ou uma data passada) no ambiente, ou
+// trocar a data abaixo. Depois da validade, prize continua true no
+// backend, mas prizeCode vem null e a tela não mostra código nenhum.
+const COUPON_UNTIL = process.env.COUPON_UNTIL || '2026-12-25';
+function couponCodeFor(now = new Date()) {
+  if (!COUPON_UNTIL || COUPON_UNTIL === 'off') return null;
+  const todaySP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now);
+  return todaySP <= COUPON_UNTIL ? COUPON_CODE : null;
+}
 
 const POINTS = {
   correct: 10,
@@ -460,6 +471,8 @@ module.exports = {
   PHASE2_QUESTIONS,
   PHASE2_PESTS,
   COUPON_CODE,
+  COUPON_UNTIL,
+  couponCodeFor,
   buildSteps,
   unlockOrderFor,
   UNLOCK_ORDER,
