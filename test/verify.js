@@ -270,13 +270,14 @@ async function waitReady() {
     check('ranking por pontos: melhor partida (15/15 em 63s, 450 pts)', ranking3.json && ranking3.json.ranking.length === 1 && ranking3.json.ranking[0].correct === 15 && ranking3.json.ranking[0].time === 63 && ranking3.json.ranking[0].points === 450, JSON.stringify(ranking3.json && ranking3.json.ranking));
 
     console.log('== Orquidário: planta morre sem cuidado, e volta jogando ==');
-    // A flor do gabarito se perde se a planta murchar: regar de novo não
-    // devolve a flor — é preciso gabaritar (ou 4 semanas de cuidado) de novo.
+    // Murcha momentânea não apaga a flor (Felipão, 2026-12-21): visual
+    // murcho enquanto falta água, e regando ela volta florida — sem
+    // rebaixar pra botão. A flor só se perde na morte.
     setGarden('UPDATE players SET garden_watered_at = ?, garden_fed_at = ? WHERE id = ?', [daysAgo(6), new Date().toISOString(), regA.json.player.id]);
     const meWilt = await req('GET', '/api/me', null, tokenA);
-    check('planta florida murcha sem água', meWilt.json && meWilt.json.garden && meWilt.json.garden.state === 'wilted', JSON.stringify(meWilt.json && meWilt.json.garden));
+    check('planta florida murcha sem água (visual murcho, estágio segue Flor)', meWilt.json && meWilt.json.garden && meWilt.json.garden.state === 'wilted' && meWilt.json.garden.flowered === true && meWilt.json.stage === 5, JSON.stringify(meWilt.json && meWilt.json.garden));
     const waterWilt = await req('POST', '/api/garden/water', {}, tokenA);
-    check('regar a murcha recupera saudável, mas a flor se perdeu', waterWilt.status === 200 && waterWilt.json.garden && waterWilt.json.garden.state === 'healthy', JSON.stringify(waterWilt.json && waterWilt.json.garden));
+    check('regar a murcha volta florida (flor não se perde no estresse)', waterWilt.status === 200 && waterWilt.json.garden && waterWilt.json.garden.state === 'flowered' && waterWilt.json.garden.flowerProgress === 100, JSON.stringify(waterWilt.json && waterWilt.json.garden));
     setGarden("UPDATE players SET garden_plant_at = ?, garden_watered_at = NULL, garden_fed_at = NULL, garden_log = '[]', garden_dead = 0 WHERE id = ?", [daysAgo(40), regA.json.player.id]);
     const meDead = await req('GET', '/api/me', null, tokenA);
     check('sem cuidado por 40 dias a planta morre', meDead.json && meDead.json.garden && meDead.json.garden.state === 'dead' && meDead.json.garden.waterLevel === 0 && meDead.json.garden.fertilizerLevel === 0, JSON.stringify(meDead.json && meDead.json.garden));
@@ -734,6 +735,38 @@ async function waitReady() {
     check('estágio botão (9 acertos) tem piso de 75% na barra, nunca 0%',
       meStage.json.garden.flowerProgress === 75 && meStage.json.stage === 4,
       JSON.stringify(meStage.json.garden) + ' stage=' + meStage.json.stage);
+    // Caso Felipão (print 2026-12-21): Chia Lin gabaritado, flag de
+    // florida apagado pelo comportamento antigo, barra travada em 90%
+    // e excesso de água 151% — mostrava "Botão" com flor aberta e
+    // "floração em ~4 dias". Correto: estágio Flor, barra 100%, sem
+    // previsão, estado atrisk (visual murcha) sem perder a flor.
+    setGarden(`UPDATE players SET completed_challenge = 1, best_correct = 15,
+      garden_flowered = 0, garden_dead = 0, garden_flower_progress = 90,
+      garden_flower_at = ?, garden_water_level = 151, garden_fertilizer_level = 137,
+      garden_watered_at = ?, garden_fed_at = ? WHERE id = ?`,
+      [new Date().toISOString(), new Date().toISOString(), new Date().toISOString(), regOld.json.player.id]);
+    const meExcess = await req('GET', '/api/me', null, tokenOld);
+    check('florida com excesso 151%: estágio Flor (não Botão), barra 100%, sem previsão, murcha visual',
+      meExcess.json.stage === 5 && meExcess.json.stageName === 'Flor'
+      && meExcess.json.garden.state === 'atrisk' && meExcess.json.garden.flowered === true
+      && meExcess.json.garden.flowerProgress === 100 && meExcess.json.garden.flowerDaysLeft === 0,
+      JSON.stringify(meExcess.json.garden) + ' stage=' + meExcess.json.stage + ' ' + meExcess.json.stageName);
+    const careExcess = await req('POST', '/api/garden/water', {}, tokenOld);
+    check('regar em excesso não derruba barra/estágio da planta florida (segue 100%)',
+      careExcess.json.garden.flowerProgress === 100 && careExcess.json.garden.flowered === true
+      && careExcess.json.garden.state === 'atrisk',
+      JSON.stringify(careExcess.json.garden));
+    // Flag restaurado e persistido: mesmo sem o gabarito no registro,
+    // normalizando a água ela volta a aparecer florida (não botão).
+    setGarden(`UPDATE players SET completed_challenge = 0,
+      garden_water_level = 100, garden_fertilizer_level = 100,
+      garden_watered_at = ?, garden_fed_at = ? WHERE id = ?`,
+      [new Date().toISOString(), new Date().toISOString(), regOld.json.player.id]);
+    const meRestored = await req('GET', '/api/me', null, tokenOld);
+    check('flag de florida restaurado/persistido: volta florida ao normalizar, estágio Flor',
+      meRestored.json.garden.state === 'flowered' && meRestored.json.garden.flowerProgress === 100
+      && meRestored.json.stage === 5,
+      JSON.stringify(meRestored.json.garden) + ' stage=' + meRestored.json.stage);
 
     console.log('== Banco de perguntas e sorteio por partida (Felipão, 2026-12-21) ==');
     check('banco fase 1: 30 perguntas (15 + 15 novas), 6 por planta',

@@ -200,24 +200,36 @@ function gardenState(player, waterDrain = 20) {
     : player.garden_flower_progress;
   const progressDays = migrating || corruptedZero ? 0 : (daysSince(player.garden_flower_at || plantAt) || 0);
   const stressed = waterLevel === 0 || fertilizerLevel === 0 || waterLevel >= 150 || fertilizerLevel >= 150;
-  let flowerProgressExact = (player.garden_flowered || streak >= 4) && !stressed
+  // Já floresceu neste vaso (Felipão, 2026-12-21, print da Chia Lin):
+  // excesso momentâneo NÃO rebaixa a planta florida pra botão nem
+  // derruba a barra pra 90% com "floração em ~4 dias" — murcha visual
+  // sim (estado atrisk/wilted + arte murcha), perder o estágio de flor
+  // não. Quem já teve o flag apagado pelo comportamento antigo
+  // (refreshGarden zerava garden_flowered no estresse) é recuperado:
+  // gabarito da fase + barra no teto do estresse (90, onde o bug
+  // travava a planta florida). O piso de botão (75) não entra aqui,
+  // senão vaso novo de jogador experiente floresceria sozinho.
+  const hasFlowered = !player.garden_dead && !!(
+    player.garden_flowered || streak >= 4 || storedProgress >= 100
+    || (completedPhase && storedProgress >= 90)
+  );
+  const flowerProgressExact = hasFlowered
     ? 100
-    : Math.max(0, Math.min(stressed ? 90 : 100, storedProgress + (stressed ? -2 : 3) * progressDays));
-  flowerProgressExact = Math.max(flowerProgressExact,
-    player.garden_flowered || streak >= 4 ? (stressed ? 90 : 100) : stageFloor);
+    : Math.max(stageFloor, Math.max(0, Math.min(stressed ? 90 : 100, storedProgress + (stressed ? -2 : 3) * progressDays)));
   const base = {
     streak, waterLevel, fertilizerLevel, wateredToday, fedToday,
+    flowered: hasFlowered,
     flowerProgress: Math.round(flowerProgressExact),
     flowerProgressExact: Math.round(flowerProgressExact * 10) / 10,
     flowerDaysLeft: flowerProgressExact >= 100 ? 0 : Math.ceil((100 - flowerProgressExact) / 3),
   };
   if (player.garden_dead) {
-    return { ...base, flowerProgress: 0, flowerProgressExact: 0, state: 'dead', deadCause: player.garden_dead_cause || 'lack', daysSinceCare: null, canWater: false, canFeed: false };
+    return { ...base, flowered: false, flowerProgress: 0, flowerProgressExact: 0, state: 'dead', deadCause: player.garden_dead_cause || 'lack', daysSinceCare: null, canWater: false, canFeed: false };
   }
   // Morte por excesso: 200% de água ou adubo, ou os DOIS em 150%.
   const excessDead = waterLevel >= 200 || fertilizerLevel >= 200 || (waterLevel >= 150 && fertilizerLevel >= 150);
   if (excessDead || (waterLevel === 0 && fertilizerLevel === 0)) {
-    return { ...base, flowerProgress: 0, flowerProgressExact: 0, state: 'dead', deadCause: excessDead ? 'excess' : 'lack', daysSinceCare: null, canWater: false, canFeed: false };
+    return { ...base, flowered: false, flowerProgress: 0, flowerProgressExact: 0, state: 'dead', deadCause: excessDead ? 'excess' : 'lack', daysSinceCare: null, canWater: false, canFeed: false };
   }
   // O botão só desliga no máximo (200%): regar/adubar com a barrinha
   // cheia soma o incremento e pode passar de 100%.
@@ -232,18 +244,19 @@ function gardenState(player, waterDrain = 20) {
   }
   // A planta floresce no orquidário de dois jeitos (Mestre, 2026-12-08):
   // gabaritando o jogo (garden_flowered) ou cuidando 4 semanas seguidas
-  // (streak). Depois, é só manter regada e adubada para continuar com flor.
-  if (player.garden_flowered || streak >= 4 || flowerProgressExact >= 100) {
+  // (streak). Depois de florida, estresse momentâneo só muda o visual
+  // pra murcha (atrisk/wilted acima) — o estágio continua Flor.
+  if (hasFlowered) {
     return { ...base, state: 'flowered', daysSinceCare: null, canWater, canFeed };
   }
   return { ...base, state: 'healthy', daysSinceCare: null, canWater, canFeed };
 }
 
 // Se a planta passou de 4 semanas sem cuidado, marca como morta no banco.
-// Se murchou, quase morreu ou morreu, a flor se perde (garden_flowered
-// volta a 0) — para florir de novo é preciso gabaritar ou cuidar 4
-// semanas seguidas. A causa da morte fica guardada (falta ou excesso)
-// para a mensagem certa na tela.
+// Murcha/quase morte por estresse momentâneo NÃO apaga a flor
+// (garden_flowered fica 1; só o visual vira murcha — Felipão,
+// 2026-12-21). A flor só se perde na morte. A causa da morte fica
+// guardada (falta ou excesso) para a mensagem certa na tela.
 // Fase 2 (Coelogyne): mesmo orquidário, segundo vaso (garden2_*), com
 // drenagem de água dobrada (40%/dia — 2x mais água que a Cattleya).
 function garden2View(player) {
@@ -272,15 +285,14 @@ async function refreshGarden(player, phase = 1) {
   if (g && g.state === 'dead' && !view.garden_dead) {
     await store.updatePlayer(player.id, { [`${pre}_dead`]: 1, [`${pre}_dead_cause`]: g.deadCause || 'lack' });
   }
-  if (g && (g.state === 'wilted' || g.state === 'atrisk' || g.state === 'dead') && view.garden_flowered) {
-    await store.updatePlayer(player.id, { [`${pre}_flowered`]: 0 });
-  }
   if (g) {
     const fields = {
       [`${pre}_flower_progress`]: g.flowerProgressExact,
       [`${pre}_flower_at`]: new Date().toISOString(),
+      // Persiste/restaura o "já floresceu" (inclusive de quem o bug
+      // antigo apagou); só a morte zera.
+      [`${pre}_flowered`]: g.flowered ? 1 : 0,
     };
-    if (g.state === 'flowered') fields[`${pre}_flowered`] = 1;
     await store.updatePlayer(player.id, fields);
   }
   return g;
@@ -292,6 +304,8 @@ async function adjustFlowerProgress(player, phase, delta) {
   if (!plantId || !delta) return null;
   const g = await refreshGarden(player, phase);
   if (!g || g.state === 'dead') return g;
+  // Planta já florida: erro não derruba a barra nem o estágio de flor.
+  if (g.flowered) return g;
   const pre = phase === 2 ? 'garden2' : 'garden';
   const next = Math.max(0, Math.min(100, g.flowerProgressExact + delta));
   await store.updatePlayer(player.id, {
@@ -586,10 +600,11 @@ async function handleApi(req, res, pathname) {
     const activeRun = await store.getActiveRun(player.id);
     const garden = await refreshGarden(player);
     const garden2 = player.phase2_plant_id ? await refreshGarden(player, 2) : null;
-    const stage2 = garden2 && garden2.state === 'flowered' ? 5 : Math.max(mascotStage(player, activeRun, 2), progressStage(garden2));
-    // A flor (estágio 5) aparece quando o orquidário está florido
-    // (gabarito ou 4 semanas de cuidado); senão, o estágio do desafio.
-    const stage = garden && garden.state === 'flowered' ? 5 : Math.max(mascotStage(player, activeRun), progressStage(garden));
+    const stage2 = garden2 && garden2.flowered ? 5 : Math.max(mascotStage(player, activeRun, 2), progressStage(garden2));
+    // A flor (estágio 5) é de quem já floresceu no orquidário
+    // (gabarito ou 4 semanas de cuidado) e não rebaixa pra botão por
+    // estresse momentâneo; senão, o estágio do desafio.
+    const stage = garden && garden.flowered ? 5 : Math.max(mascotStage(player, activeRun), progressStage(garden));
     const ranking = await myRankingInfo(player.id);
     // Aviso de ultrapassagem (Mestre, 2026-12-09): se a posição no
     // ranking piorou desde a última vez que o jogador abriu o jogo
@@ -760,7 +775,9 @@ async function handleApi(req, res, pathname) {
     const flowerDelta = level > 100 ? -5 : alreadyToday ? 0 : 2;
     const fields = {
       [`${pre}_log`]: JSON.stringify(log),
-      [`${pre}_flower_progress`]: Math.max(0, Math.min(100, g.flowerProgressExact + flowerDelta)),
+      // Planta já florida: cuidado em excesso murcha o visual, mas não
+      // derruba a barra de floração de 100% nem o estágio de flor.
+      [`${pre}_flower_progress`]: g.flowered ? 100 : Math.max(0, Math.min(100, g.flowerProgressExact + flowerDelta)),
       [`${pre}_flower_at`]: now,
     };
     if (kind === 'w') { fields[`${pre}_watered_at`] = now; fields[`${pre}_water_level`] = newLevel; }
