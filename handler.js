@@ -86,6 +86,25 @@ function publicPlayer(p) {
     unlockedCards: JSON.parse(p.unlocked_cards || '[]'),
     completedChallenge: !!p.completed_challenge,
     completedPhase2: !!p.completed_phase2,
+    // Cartas de conquista já ganhas, para a coleção da tela
+    // Recompensas. completed_* só vira 1 no gabarito da fase, então
+    // cada carta entra aqui uma única vez e continua visível depois
+    // (bug relatado pelo Felipão: Mestre das Cattleyas não aparecia
+    // nas Recompensas, só na tela de resultado).
+    achievements: [
+      ...(p.completed_challenge ? [{
+        phase: 1,
+        id: 'mestre-das-cattleyas',
+        name: 'Mestre das Cattleyas',
+        photo: '/assets/mestre-das-cattleyas.jpg',
+      }] : []),
+      ...(p.completed_phase2 ? [{
+        phase: 2,
+        id: 'mestre-das-coelogyne',
+        name: 'Mestre das Coelogyne',
+        photo: '/assets/mestre-das-coelogyne.jpg',
+      }] : []),
+    ],
     bestCorrect: p.best_correct || 0,
     bestTime: p.best_time ?? null,
     bestPoints: p.best_points || 0,
@@ -519,14 +538,26 @@ async function lastFinishedSummary(player) {
   };
 }
 
-// Posição do jogador no ranking (pontos, depois tempo). Null quando ele
-// ainda não terminou nenhuma partida.
+// Posição do jogador no ranking combinado das duas fases: soma da
+// melhor partida de cada fase, ordenando por pontos e depois pelo
+// tempo total. Null quando ele ainda não terminou nenhuma partida.
 async function myRankingInfo(playerId) {
   const rows = await store.getRanking(100);
   const idx = rows.findIndex((r) => r.player_id === playerId);
   if (idx < 0) return null;
   const r = rows[idx];
-  return { rank: idx + 1, points: r.points, time: r.time, correct: r.correct };
+  return {
+    rank: idx + 1,
+    points: Number(r.points),
+    time: Number(r.time),
+    correct: Number(r.correct),
+    correct1: Number(r.correct1 || 0),
+    correct2: Number(r.correct2 || 0),
+    points1: Number(r.points1 || 0),
+    points2: Number(r.points2 || 0),
+    time1: Number(r.time1 || 0),
+    time2: Number(r.time2 || 0),
+  };
 }
 
 // ---------- rotas da API ----------
@@ -656,15 +687,22 @@ async function handleApi(req, res, pathname) {
   }
 
   // Ranking — público, é o placar de todos os jogadores. Contínuo:
-  // sem temporadas nem prazo, o ranking nunca zera.
+  // sem temporadas nem prazo, o ranking nunca zera. A pontuação é a
+  // soma da melhor partida da fase 1 com a melhor da fase 2.
   if (req.method === 'GET' && pathname === '/api/ranking') {
     const rows = await store.getRanking(100);
     const publicRows = rows.map((r, i) => ({
       rank: i + 1,
       name: r.name,
-      correct: r.correct,
-      time: r.time,
-      points: r.points,
+      correct: Number(r.correct),
+      time: Number(r.time),
+      points: Number(r.points),
+      correct1: Number(r.correct1 || 0),
+      correct2: Number(r.correct2 || 0),
+      points1: Number(r.points1 || 0),
+      points2: Number(r.points2 || 0),
+      time1: Number(r.time1 || 0),
+      time2: Number(r.time2 || 0),
     }));
     const me = await authPlayer(req);
     let myRank = null;

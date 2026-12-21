@@ -333,6 +333,11 @@ img.wilted-veg { filter: saturate(0.45) sepia(0.35) brightness(0.94); transform:
 .plant-card img { width: 100%; aspect-ratio: 1; object-fit: contain; }
 .plant-card .name { font-size: 15px; font-weight: 800; margin-top: 6px; color: var(--dark); }
 .plant-card.picked { border-color: var(--dark); background: var(--yellow-soft); box-shadow: 0 0 0 3px var(--yellow), 0 0 0 6px var(--dark); }
+.plant-card.achievement-card {
+  border-color: var(--gold);
+  background: linear-gradient(160deg, #fff8d6, var(--paper));
+  box-shadow: 0 0 0 3px var(--purple), 0 6px 16px rgba(13, 46, 69, 0.18);
+}
 .plant-card.locked { background: #f4efc9; }
 /* Sem opacity na carta trancada: com o cartão translúcido, as flores e
    as bolinhas do fundo amarelo apareciam por dentro dele e o texto
@@ -478,8 +483,8 @@ img.wilted-veg { filter: saturate(0.45) sepia(0.35) brightness(0.94); transform:
   min-width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; font-size: 18px;
 }
-.rank-row .who { flex: 1; font-weight: 800; }
-.rank-row .pts { color: var(--muted-dark); white-space: nowrap; font-weight: 700; }
+.rank-row .who { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 800; }
+.rank-row .pts { color: var(--muted-dark); text-align: right; line-height: 1.35; font-weight: 700; }
 /* Coroa do 1º lugar, como nos cartazes. */
 .rank-row:first-child .who::before { content: '👑 '; }
 

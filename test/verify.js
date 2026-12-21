@@ -230,9 +230,22 @@ async function waitReady() {
     check('gabarito floresce a planta no orquidário', me.json && me.json.garden && me.json.garden.state === 'flowered', JSON.stringify(me.json && me.json.garden));
     check('desafio marcado como concluído', me.json && me.json.player.completedChallenge === true);
     check('5 cartas da fase 1 na coleção', me.json && me.json.player.unlockedCards.length === 5);
+    check('Recompensas: gabarito da fase 1 libera Mestre das Cattleyas',
+      JSON.stringify(me.json.player.achievements) === JSON.stringify([{
+        phase: 1,
+        id: 'mestre-das-cattleyas',
+        name: 'Mestre das Cattleyas',
+        photo: '/assets/mestre-das-cattleyas.jpg',
+      }]),
+      JSON.stringify(me.json.player.achievements));
 
     const ranking = await req('GET', '/api/ranking');
     check('ranking mostra a jogadora em 1º', ranking.json && ranking.json.ranking.length === 1 && ranking.json.ranking[0].correct === 15 && ranking.json.ranking[0].name === 'Maria Aparecida Teste', JSON.stringify(ranking.json));
+    check('ranking antes da fase 2: só os pontos da fase 1, fase 2 zerada',
+      ranking.json.ranking[0].points === 450 && ranking.json.ranking[0].points1 === 450
+      && ranking.json.ranking[0].points2 === 0 && ranking.json.ranking[0].correct1 === 15
+      && ranking.json.ranking[0].correct2 === 0,
+      JSON.stringify(ranking.json.ranking[0]));
 
     const replay = await req('POST', '/api/run/start', {}, tokenA);
     check('quem gabaritou pode jogar de novo (replay livre)', replay.status === 200, JSON.stringify(replay.json));
@@ -721,6 +734,27 @@ async function waitReady() {
       JSON.stringify({ prizeCode: me2b.json.player.prizeCode, lastResult: me2b.json.lastResult }));
     check('cupom aparece na tela Recompensas (rewards-coupon)',
       home.text.includes('id="rewards-coupon"') && appJsConquista.text.includes('rewards-coupon'));
+    check('Recompensas: gabarito nas duas fases libera as duas cartas de conquista',
+      JSON.stringify(me2b.json.player.achievements.map((a) => [a.phase, a.id, a.photo])) === JSON.stringify([
+        [1, 'mestre-das-cattleyas', '/assets/mestre-das-cattleyas.jpg'],
+        [2, 'mestre-das-coelogyne', '/assets/mestre-das-coelogyne.jpg'],
+      ])
+      && appJsConquista.text.includes('p.achievements')
+      && appJsConquista.text.includes('achievement-card')
+      && appJsConquista.text.includes('Carta de conquista'),
+      JSON.stringify(me2b.json.player.achievements));
+    const rankingDuasFases = await req('GET', '/api/ranking');
+    const linhaA = rankingDuasFases.json.ranking.find((r) => r.name === 'Maria Aparecida Teste');
+    check('ranking soma as duas fases: 450 + 390 = 840 pts, 27 acertos, tempo total',
+      linhaA && linhaA.rank === 1 && linhaA.points === 840
+      && linhaA.points1 === 450 && linhaA.points2 === 390
+      && linhaA.correct === 27 && linhaA.correct1 === 15 && linhaA.correct2 === 12
+      && linhaA.time === linhaA.time1 + linhaA.time2,
+      JSON.stringify(linhaA));
+    check('posição na inicial reflete o ranking combinado',
+      me2b.json.ranking && me2b.json.ranking.rank === 1 && me2b.json.ranking.points === 840
+      && me2b.json.ranking.correct1 === 15 && me2b.json.ranking.correct2 === 12,
+      JSON.stringify(me2b.json.ranking));
 
     console.log('== Fase 2 aberta pra todo mundo (sem trava, cupom só nas duas) ==');
     // Jogadora nova, 0 cartas da fase 1: fase 2 abre mesmo assim.
@@ -745,6 +779,16 @@ async function waitReady() {
       if (lastG.status !== 200) { check(`fase2 nova resposta ${i + 1}`, false, JSON.stringify(lastG.json)); break; }
     }
     check('gabarito só da fase 2 NÃO ganha cupom (precisa das duas)', lastG.json.finished && lastG.json.finished.perfect === true && !lastG.json.finished.prize && !lastG.json.finished.prizeCode, JSON.stringify(lastG.json.finished));
+    const meG = await req('GET', '/api/me', null, tokenG);
+    check('Recompensas: gabarito só da fase 2 libera só Mestre das Coelogyne',
+      JSON.stringify(meG.json.player.achievements.map((a) => a.id)) === JSON.stringify(['mestre-das-coelogyne']),
+      JSON.stringify(meG.json.player.achievements));
+    const rankingSoFase2 = await req('GET', '/api/ranking');
+    const linhaG = rankingSoFase2.json.ranking.find((r) => r.name === 'Nova Fase2');
+    check('ranking inclui quem só terminou a fase 2, sem inventar fase 1',
+      linhaG && linhaG.points === 390 && linhaG.points1 === 0 && linhaG.points2 === 390
+      && linhaG.correct === 12 && linhaG.correct1 === 0 && linhaG.correct2 === 12,
+      JSON.stringify(linhaG));
     const appJs3 = await req('GET', '/app.js');
     check('mapinha sem cadeado da fase 2 (sem "Complete a Fase 1")', appJs3.status === 200 && !appJs3.text.includes('Complete a Fase 1') && !appJs3.text.includes('Complete as 5 cartas'));
 
@@ -948,7 +992,7 @@ async function waitReady() {
     const referText = `🌸 Jogue também o Desafio Mais Orquídeas! Aprenda a cultivar orquídeas e colecione as cartas das Cattleyas clássicas: ${cfg.json.baseUrl}`;
     check('texto de indicar amigos contém o link público', referText.includes(BASE_URL));
     check('código do cupom não vaza na tela inicial/instruções', !home.text.includes('DESAFIO15'));
-    check('tela de instruções existe (como jogar + tempo no ranking)', home.text.includes('Como jogar') && home.text.includes('O tempo conta') && home.text.includes('quem foi mais rápido fica na frente'));
+    check('tela de instruções existe (como jogar + ranking somando as fases)', home.text.includes('Como jogar') && home.text.includes('O tempo conta') && home.text.includes('ranking soma a melhor partida de cada fase') && home.text.includes('menor tempo total'));
     const card = await req('GET', '/assets/mestre-das-cattleyas.jpg');
     check('carta de conquista (Mestre das Cattleyas) existe e é servida', card.status === 200 && home.text.includes('mestre-das-cattleyas.jpg'));
     const appJs = await req('GET', '/app.js');

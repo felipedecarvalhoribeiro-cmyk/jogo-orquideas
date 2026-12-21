@@ -625,6 +625,30 @@ function renderRewards() {
   }
   const grid = $('rewards-grid');
   grid.innerHTML = '';
+  // Cartas de conquista das fases zeradas/gabaritadas, junto da
+  // coleção (Felipão, 2026-12-21): Mestre das Cattleyas e Mestre
+  // das Coelogyne aparecem aqui quando conquistadas, não só na
+  // tela de resultado.
+  (p.achievements || []).forEach((achievement) => {
+    const d = document.createElement('div');
+    d.className = 'plant-card achievement-card';
+    d.dataset.achievementPhase = String(achievement.phase);
+    d.innerHTML = `<img src="${achievement.photo}" alt="Você é o ${achievement.name}" style="aspect-ratio:1086/1448;object-fit:cover"><div class="name">${achievement.name}</div>
+       <div class="small">🏆 Carta de conquista · Fase ${achievement.phase}</div>
+       <button class="btn-ghost" type="button" style="font-size:15px;padding:10px">📣 Compartilhar</button>`;
+    d.querySelector('button').onclick = async (ev) => {
+      ev.stopPropagation();
+      const text = `${p.name} venceu o desafio das orquídeas e virou o ${achievement.name}! 🌸 Jogue também: ${baseUrl}`;
+      try {
+        const res = await fetch(achievement.photo);
+        const blob = await res.blob();
+        await shareFile(blob, `${achievement.id}.jpg`, text);
+      } catch (e) {
+        await shareText(text);
+      }
+    };
+    grid.appendChild(d);
+  });
   plants.forEach((pl) => {
     const has = p.unlockedCards.includes(pl.id);
     const d = document.createElement('div');
@@ -807,7 +831,7 @@ $('btn-replay').onclick = async () => {
 async function renderRanking(from) {
   try {
     const data = await api('/api/ranking');
-    $('ranking-note').textContent = 'Quem faz mais pontos e em menos tempo fica na frente.';
+    $('ranking-note').textContent = 'Soma da melhor partida de cada fase. Quem faz mais pontos fica na frente; empatando, o menor tempo total.';
     const list = $('ranking-list');
     if (!data.ranking.length) {
       list.innerHTML = '<p>Ninguém terminou uma partida ainda. Seja a primeira pessoa!</p>';
@@ -816,7 +840,7 @@ async function renderRanking(from) {
         <div class="rank-row ${data.myRank === r.rank ? 'me' : ''}">
           <span class="pos">${r.rank}º</span>
           <span class="who">${escapeHtml(r.name)}</span>
-          <span class="pts">${r.correct}/15 perguntas · ${fmtTime(r.time)} · ${r.points} pts</span>
+          <span class="pts">Fase 1: ${r.correct1 || 0}/15 · Fase 2: ${r.correct2 || 0}/12<br>${fmtTime(r.time)} no total · ${r.points} pts</span>
         </div>`).join('');
     }
     lastResult = from === 'screen-result';

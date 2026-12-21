@@ -313,23 +313,48 @@ function incrementPasswordResetAttempts(id) {
 // ---- ranking ----
 // Ranking contínuo: não há temporadas nem prazo — o ranking nunca zera
 // e o reinício do servidor não apaga nada (o banco é externo em produção).
-// Cada jogador entra com a sua melhor partida terminada (mais pontos;
-// empatando, o menor tempo).
+// Cada jogador entra com a soma da sua melhor partida terminada de cada
+// fase (mais pontos; empatando, o menor tempo). Quem só terminou uma
+// fase mantém os pontos dela — a outra entra como zero até ser jogada.
+// Antes a consulta filtrava só a fase 1, então gabaritar a fase 2 não
+// mudava posição, pontos nem tempo no ranking (Felipão, 2026-12-21).
 function getRanking(limit = 100) {
   return db
     .prepare(
-      `SELECT player_id, name, correct, time, points, finished_at FROM (
-         SELECT r.player_id AS player_id, p.name AS name,
-                CASE WHEN r.correct_count > 15 THEN 15 ELSE r.correct_count END AS correct, r.elapsed_seconds AS time,
-                r.points AS points, r.finished_at AS finished_at,
-                ROW_NUMBER() OVER (
-                  PARTITION BY r.player_id
-                  ORDER BY r.points DESC, r.elapsed_seconds ASC
-                ) AS rn
-         FROM runs r JOIN players p ON p.id = r.player_id
-         WHERE r.status = 'finished' AND COALESCE(r.phase, 1) = 1
-       ) WHERE rn = 1
-       ORDER BY points DESC, time ASC LIMIT ?`
+      `SELECT player_id, name, correct, time, points,
+              correct1, correct2, points1, points2, time1, time2, finished_at
+       FROM (
+         SELECT player_id, name,
+                SUM(correct) AS correct,
+                SUM(time) AS time,
+                SUM(points) AS points,
+                MAX(CASE WHEN phase = 1 THEN correct ELSE 0 END) AS correct1,
+                MAX(CASE WHEN phase = 2 THEN correct ELSE 0 END) AS correct2,
+                MAX(CASE WHEN phase = 1 THEN points ELSE 0 END) AS points1,
+                MAX(CASE WHEN phase = 2 THEN points ELSE 0 END) AS points2,
+                MAX(CASE WHEN phase = 1 THEN time ELSE 0 END) AS time1,
+                MAX(CASE WHEN phase = 2 THEN time ELSE 0 END) AS time2,
+                MAX(finished_at) AS finished_at
+         FROM (
+           SELECT r.player_id AS player_id, p.name AS name,
+                  COALESCE(r.phase, 1) AS phase,
+                  CASE
+                    WHEN COALESCE(r.phase, 1) = 2 AND r.correct_count > 12 THEN 12
+                    WHEN COALESCE(r.phase, 1) = 1 AND r.correct_count > 15 THEN 15
+                    ELSE r.correct_count
+                  END AS correct,
+                  r.elapsed_seconds AS time,
+                  r.points AS points, r.finished_at AS finished_at,
+                  ROW_NUMBER() OVER (
+                    PARTITION BY r.player_id, COALESCE(r.phase, 1)
+                    ORDER BY r.points DESC, r.elapsed_seconds ASC, r.finished_at ASC
+                  ) AS rn
+           FROM runs r JOIN players p ON p.id = r.player_id
+           WHERE r.status = 'finished' AND COALESCE(r.phase, 1) IN (1, 2)
+         ) WHERE rn = 1
+         GROUP BY player_id, name
+       )
+       ORDER BY points DESC, time ASC, finished_at ASC, player_id ASC LIMIT ?`
     )
     .all(limit);
 }

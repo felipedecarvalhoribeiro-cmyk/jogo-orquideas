@@ -77,8 +77,10 @@ Variáveis de ambiente:
   Helen Brown verde).
 - **Pontos:** acerto +10 (pergunta ou praga), carta desbloqueada +20, completar as cartas da fase +50,
   florescer +100. Cronômetro de tempo decorrido (não é contagem regressiva).
-- **Ranking:** fase 1, por pontos e, empatando, pelo menor tempo;
-  acertos exibidos em perguntas de cultivo (X/15). Botão "Ver o ranking" na tela inicial e na tela de resultado.
+- **Ranking:** soma da melhor partida da fase 1 com a melhor da fase 2,
+  por pontos e, empatando, pelo menor tempo total; acertos exibidos por
+  fase (Fase 1 X/15 · Fase 2 X/12). Quem só terminou uma fase mantém os
+  pontos dela. Botão "Ver o ranking" na tela inicial e na tela de resultado.
   O ranking é contínuo: não tem prazo nem temporada, nunca zera, e o
   reinício do servidor não apaga nada — em produção o banco é o Postgres
   externo (Supabase), então os dados sobrevivem a reinícios e deploys.
@@ -92,8 +94,9 @@ Variáveis de ambiente:
   mascote florida e o cupom de 15%, e o botão "Indicar amigos" compartilha
   o link público do jogo.
 - **Jogar de novo:** pode jogar de novo quando quiser, quantas vezes
-  quiser — até quem já fez 100%. O ranking mostra só a melhor partida
-  de cada jogador, então jogar de novo não duplica ninguém no ranking.
+  quiser — até quem já fez 100%. O ranking mostra uma linha por jogador,
+  somando só a melhor partida de cada fase, então jogar de novo não
+  duplica ninguém no ranking.
   O cupom DESAFIO15 (15%) só vale gabaritando as duas fases, uma vez.
 
 ## Publicar (hospedagem)
