@@ -306,8 +306,10 @@ function gardenPlantHTML(plant, stage, garden) {
     // 2026-12-09: 150% de um só é murcha, não morte — a pessoa precisa
     // ver que está passando do ponto).
     if (garden.state === 'wilted' || garden.state === 'atrisk') {
-      if (plant.wilted) return `<img class="garden-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
-      if (plant.stages) return `<img class="garden-img" src="${plant.stages[stage - 1]}" alt="Orquídea murchinha">`;
+      // Murcha é só o vegetal, sem flor (Felipão, 2026-12-21): a flor
+      // com a cor bonita só aparece com a planta saudável e florida.
+      if (plant.wilted) return `<img class="garden-img" src="${plant.wilted}" alt="Orquídea murchinha, só o vegetal">`;
+      if (plant.stages) return `<img class="garden-img wilted-veg" src="${plant.stages[Math.min(stage, 4) - 1]}" alt="Orquídea murchinha">`;
     }
     if (garden.state === 'flowered' && plant.stages) return `<img class="garden-img" src="${plant.stages[4]}" alt="Orquídea florida no orquidário">`;
     if (plant.stages) return `<img class="garden-img" src="${plant.stages[stage - 1]}" alt="Orquídea do seu orquidário virtual">`;
@@ -323,8 +325,8 @@ function gardenPotImg(plant, stage, garden) {
   if (plant && garden) {
     if (garden.state === 'dead' && plant.dead) return `<img class="bench-pot-img" src="${plant.dead}" alt="Orquídea morta">`;
     if (garden.state === 'wilted' || garden.state === 'atrisk') {
-      if (plant.wilted) return `<img class="bench-pot-img" src="${plant.wilted}" alt="Orquídea murchinha">`;
-      if (plant.stages) return `<img class="bench-pot-img" src="${plant.stages[stage - 1]}" alt="Orquídea murchinha">`;
+      if (plant.wilted) return `<img class="bench-pot-img" src="${plant.wilted}" alt="Orquídea murchinha, só o vegetal">`;
+      if (plant.stages) return `<img class="bench-pot-img wilted-veg" src="${plant.stages[Math.min(stage, 4) - 1]}" alt="Orquídea murchinha">`;
     }
     if (garden.state === 'flowered' && plant.stages) return `<img class="bench-pot-img" src="${plant.stages[4]}" alt="Orquídea florida no orquidário">`;
     if (plant.stages) return `<img class="bench-pot-img" src="${plant.stages[stage - 1]}" alt="Orquídea do seu orquidário virtual">`;

@@ -177,6 +177,11 @@ button:disabled { opacity: 0.55; cursor: default; }
    dessaturada, mais escura e com uma leve caída — para a pessoa ver que
    a planta está passando do ponto, em vez de parecer saudável. */
 
+/* Murcha sem floração: só o vegetal do estágio, amarelado e caído
+   pelo tratamento leve (sem filtro cinza). Florida estressada usa a
+   arte murcha com a flor na cor da espécie (Felipão, 2026-12-21). */
+img.wilted-veg { filter: saturate(0.45) sepia(0.35) brightness(0.94); transform: rotate(-2deg); }
+
 /* Animação de regar/adubar: gotas (💧) ou grânulos de adubo caindo em
    cima da planta, por ~1 segundo. Só CSS/JS, sem biblioteca. */
 .care-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }

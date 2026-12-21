@@ -169,7 +169,7 @@ async function waitReady() {
     const byId = {};
     (plantsList.json || []).forEach((p) => { byId[p.id] = p; });
     check('as 5 plantas têm arte real com 5 estágios', byId.irene && byId.irene.stages && byId.irene.stages.length === 5 && byId.helen && byId.helen.stages && byId.helen.stages.length === 5 && byId.pastoral && byId.pastoral.stages && byId.pastoral.stages.length === 5 && byId.sweet && byId.sweet.stages && byId.sweet.stages.length === 5 && byId.chia && byId.chia.stages && byId.chia.stages.length === 5, JSON.stringify((plantsList.json || []).map((p) => [p.id, p.stages && p.stages.length])));
-    check('irene tem murchinha e morta', byId.irene && byId.irene.wilted === '/assets/irene-murchinha.png' && byId.irene.dead === '/assets/irene-morta.png');
+    check('irene tem murchinha e morta', byId.irene && byId.irene.wilted === '/assets/irene-murchinha.png?v=2' && byId.irene.dead === '/assets/irene-morta.png');
     check('helen, pastoral e sweet têm morta', byId.helen && byId.helen.dead === '/assets/helen-morta.png' && byId.pastoral && byId.pastoral.dead === '/assets/pastoral-morta.png' && byId.sweet && byId.sweet.dead === '/assets/sweet-morta.png');
     check('sweet tem saudável', byId.sweet && byId.sweet.healthy === '/assets/sweet-saudavel.png');
     const stageImg = await req('GET', '/assets/irene-flor.png');
@@ -427,18 +427,31 @@ async function waitReady() {
     const gardenPlantHTML = new Function('mascotSVG', `${appJs2.text.slice(fnStart, fnEnd + 3)}; return gardenPlantHTML;`)(() => '<svg/>');
     const atriskGarden = { state: 'atrisk', waterLevel: 150, fertilizerLevel: 100 };
     const wiltedGarden = { state: 'wilted', waterLevel: 0, fertilizerLevel: 70 };
+    const atriskFlowered = { state: 'atrisk', flowered: true, waterLevel: 151, fertilizerLevel: 100 };
+    const wiltedFlowered = { state: 'wilted', flowered: true, waterLevel: 0, fertilizerLevel: 70 };
     const healthyGarden = { state: 'healthy', waterLevel: 80, fertilizerLevel: 80 };
     const deadGarden = { state: 'dead', deadCause: 'excess', waterLevel: 200, fertilizerLevel: 100 };
     const floweredGarden = { state: 'flowered', waterLevel: 90, fertilizerLevel: 90 };
     const noWiltPhoto = ['helen', 'sweet', 'pastoral', 'chia'];
-    const atriskOk = noWiltPhoto.every((id) => {
-      const h = gardenPlantHTML(byId[id], 3, atriskGarden);
-      return h.includes(byId[id].wilted) && !h.includes('wilted-fx') && !h.includes('morta');
-    });
-    check('excesso 150%: Helen, Sweet, Pastoral e Chia mostram arte murcha da espécie, sem filtro cinza', atriskOk, JSON.stringify(noWiltPhoto.map((id) => gardenPlantHTML(byId[id], 3, atriskGarden))));
-    const ireneAtrisk = gardenPlantHTML(byId.irene, 3, atriskGarden);
-    check('150% de um só: Irene continua usando a foto de murchinha', ireneAtrisk.includes('irene-murchinha.png') && !ireneAtrisk.includes('wilted-fx'), ireneAtrisk);
-    check('murcha por falta também mostra arte murcha da espécie', noWiltPhoto.every((id) => gardenPlantHTML(byId[id], 3, wiltedGarden).includes(byId[id].wilted)));
+    // Felipão, 2026-12-21: murcha e morta = só o vegetal, sem flor;
+    // a flor com a cor bonita só aparece saudável e florida.
+    const allCattleya = [...noWiltPhoto, 'irene'];
+    check('florida em excesso 150%: murcha só vegetal, sem flor', allCattleya.every((id) => {
+      const h = gardenPlantHTML(byId[id], 5, atriskFlowered);
+      return h.includes(byId[id].wilted) && !h.includes(byId[id].stages[4]) && !h.includes('morta');
+    }));
+    check('florida murcha por falta: murcha só vegetal, sem flor', allCattleya.every((id) => {
+      const h = gardenPlantHTML(byId[id], 5, wiltedFlowered);
+      return h.includes(byId[id].wilted) && !h.includes(byId[id].stages[4]);
+    }));
+    check('murcha sem floração: vegetal murcho sem flor', allCattleya.every((id) => {
+      const h = gardenPlantHTML(byId[id], 3, wiltedGarden);
+      return h.includes(byId[id].wilted) && !h.includes(byId[id].stages[4]);
+    }));
+    check('excesso sem floração: vegetal murcho sem flor', allCattleya.every((id) => {
+      const h = gardenPlantHTML(byId[id], 4, atriskGarden);
+      return h.includes(byId[id].wilted) && !h.includes(byId[id].stages[4]);
+    }));
     check('planta saudável não leva o tratamento de murcha', noWiltPhoto.every((id) => {
       const h = gardenPlantHTML(byId[id], 3, healthyGarden);
       return !h.includes('wilted-fx') && h.includes(byId[id].stages[2]);

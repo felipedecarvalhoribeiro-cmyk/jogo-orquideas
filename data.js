@@ -25,7 +25,7 @@ const PLANTS = [
       '/assets/helen-flor.png',
     ],
     healthy: '/assets/helen-saudavel.png',
-    wilted: '/assets/helen-murcha.png',
+    wilted: '/assets/helen-murcha.png?v=2',
     dead: '/assets/helen-morta.png',
   },
   {
@@ -45,7 +45,7 @@ const PLANTS = [
       '/assets/sweet-flor.png',
     ],
     healthy: '/assets/sweet-saudavel.png',
-    wilted: '/assets/sweet-murcha.png',
+    wilted: '/assets/sweet-murcha.png?v=2',
     dead: '/assets/sweet-morta.png',
   },
   {
@@ -64,7 +64,7 @@ const PLANTS = [
       '/assets/irene-botao.png',
       '/assets/irene-flor.png',
     ],
-    wilted: '/assets/irene-murchinha.png',
+    wilted: '/assets/irene-murchinha.png?v=2',
     dead: '/assets/irene-morta.png',
   },
   {
@@ -85,7 +85,7 @@ const PLANTS = [
       '/assets/pastoral-flor.png',
     ],
     healthy: '/assets/pastoral-saudavel.png',
-    wilted: '/assets/pastoral-murcha.png',
+    wilted: '/assets/pastoral-murcha.png?v=2',
     dead: '/assets/pastoral-morta.png',
   },
   {
@@ -106,7 +106,7 @@ const PLANTS = [
       '/assets/chia-flor.png',
     ],
     healthy: '/assets/chia-saudavel.png',
-    wilted: '/assets/chia-murcha.png',
+    wilted: '/assets/chia-murcha.png?v=2',
     dead: '/assets/chia-morta.png',
   },
 ];
@@ -395,7 +395,7 @@ function coelogynePlant(id, name, short, flowerColor, lipColor) {
     id, name, short, phase: 2, waterFactor: 2, pot: 'marrom', placeholderArt: false,
     photo: `${base}-flor.png`, flowerColor, lipColor,
     stages: [`${base}-semente.png`, `${base}-mudinha.png`, `${base}-adulta.png`, `${base}-botao.png`, `${base}-flor.png`],
-    wilted: `${base}-murcha.png`, dead: `${base}-morta.png`,
+    wilted: `${base}-murcha.png?v=2`, dead: `${base}-morta.png`,
   };
 }
 const COELOGYNE_PLANTS = [
