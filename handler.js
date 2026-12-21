@@ -20,6 +20,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const {
   PLANTS,
@@ -550,6 +551,86 @@ async function handleApi(req, res, pathname) {
   // Config pública (o endereço usado nos links de compartilhar).
   if (req.method === 'GET' && pathname === '/api/config') {
     return sendJson(res, 200, { baseUrl: BASE_URL });
+  }
+
+  // Manutenção pontual TEMPORÁRIA (2026-12-21, pedido do Felipão):
+  // identificar a conta dele e deixar a Chia Lin em 100% de tudo como
+  // teste. Protegida por token de uso único (só o hash fica no código);
+  // remover este bloco logo após o ajuste.
+  if (pathname === '/api/maint/chia-100' && (req.method === 'GET' || req.method === 'POST')) {
+    const given = String(req.headers['x-maint-token'] || '');
+    const hash = crypto.createHash('sha256').update(given).digest('hex');
+    if (hash !== '1b6320fd7b466e3d2f149a6b452d4da7f1b831887ba4c4239bb081923a001b6a') {
+      return sendJson(res, 404, { error: 'not found' });
+    }
+    if (!store.pool) return sendJson(res, 500, { error: 'sem Postgres' });
+    const { rows } = await store.pool.query(
+      `SELECT id, name, mascot_plant_id, phase2_plant_id, completed_challenge,
+              best_correct, best_points, garden_flowered, garden_dead,
+              garden_water_level, garden_watered_at, garden_fertilizer_level,
+              garden_fed_at, garden_flower_progress, garden_flower_at,
+              garden_resting, garden_plant_at
+         FROM players
+        WHERE mascot_plant_id = 'chia' AND completed_challenge = 1
+        ORDER BY id`
+    );
+    const view = rows.map((p) => {
+      const g = gardenState(p);
+      return {
+        id: p.id, name: p.name, mascot: p.mascot_plant_id,
+        phase2Plant: p.phase2_plant_id, completed: !!p.completed_challenge,
+        bestCorrect: p.best_correct, bestPoints: p.best_points,
+        stored: {
+          waterLevel: p.garden_water_level, wateredAt: p.garden_watered_at,
+          fertilizerLevel: p.garden_fertilizer_level, fedAt: p.garden_fed_at,
+          flowerProgress: p.garden_flower_progress, flowerAt: p.garden_flower_at,
+          flowered: p.garden_flowered, resting: p.garden_resting, dead: p.garden_dead,
+        },
+        computed: g && {
+          state: g.state, waterLevel: g.waterLevel,
+          fertilizerLevel: g.fertilizerLevel, flowerProgress: g.flowerProgress,
+          flowered: g.flowered, resting: g.resting,
+        },
+      };
+    });
+    if (req.method === 'GET') return sendJson(res, 200, { candidates: view });
+    const body = await readBody(req);
+    const target = view.find((c) => c.id === Number(body.playerId));
+    if (!target) return sendJson(res, 400, { error: 'playerId fora dos candidatos', candidates: view });
+    const now = new Date().toISOString();
+    await store.updatePlayer(target.id, {
+      garden_water_level: 100,
+      garden_watered_at: now,
+      garden_fertilizer_level: 100,
+      garden_fed_at: now,
+      garden_flower_progress: 100,
+      garden_flower_at: now,
+      garden_flowered: 1,
+      garden_resting: 0,
+      garden_dead: 0,
+      garden_dead_cause: null,
+    });
+    const after = await store.getPlayerById(target.id);
+    const g2 = gardenState(after);
+    return sendJson(res, 200, {
+      before: target,
+      after: {
+        id: after.id,
+        stored: {
+          waterLevel: after.garden_water_level, wateredAt: after.garden_watered_at,
+          fertilizerLevel: after.garden_fertilizer_level, fedAt: after.garden_fed_at,
+          flowerProgress: after.garden_flower_progress, flowerAt: after.garden_flower_at,
+          flowered: after.garden_flowered, resting: after.garden_resting, dead: after.garden_dead,
+        },
+        computed: g2 && {
+          state: g2.state, waterLevel: g2.waterLevel,
+          fertilizerLevel: g2.fertilizerLevel, flowerProgress: g2.flowerProgress,
+          flowered: g2.flowered, resting: g2.resting,
+        },
+        phase2Plant: after.phase2_plant_id,
+        bestPoints: after.best_points,
+      },
+    });
   }
 
   // Cadastro. E-mail é opcional — só serve para recuperar a senha.
