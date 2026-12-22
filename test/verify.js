@@ -999,6 +999,9 @@ async function waitReady() {
     check('app.js promete cupom só gabaritando as duas fases', appJs.status === 200 && appJs.text.includes('gabaritou as duas fases e ganhou o cupom de 15%'));
     check('alerta de nível existe (dica de regar/adubar ao subir de estágio)', appJs.status === 200 && home.text.includes('unlock-tip') && appJs.text.includes('Regue e adube para fazer a semente brotar') && appJs.text.includes('Regue e adube para ela florir'));
     check('ranking só tem Voltar ao início, sem botão Voltar (Mestre, 2026-12-09)', home.text.includes('btn-ranking-home') && !home.text.includes('btn-ranking-back') && appJs.status === 200 && !appJs.text.includes('btn-ranking-back'));
+    check('linha do ranking em grade, nome em até 2 linhas sem quebrar letra a letra (Felipão, 2026-12-21)',
+      styleCss.text.includes('.rank-row {') && styleCss.text.includes('grid-template-columns: 44px minmax(0, 1fr)')
+      && styleCss.text.includes('-webkit-line-clamp: 2') && !styleCss.text.includes('overflow-wrap: anywhere'));
 
     console.log(`\nResultado: ${passed} passaram, ${failed} falharam.`);
     process.exitCode = failed ? 1 : 0;

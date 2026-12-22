@@ -839,7 +839,7 @@ async function renderRanking(from) {
       list.innerHTML = data.ranking.map((r) => `
         <div class="rank-row ${data.myRank === r.rank ? 'me' : ''}">
           <span class="pos">${r.rank}º</span>
-          <span class="who">${escapeHtml(r.name)}</span>
+          <span class="who" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</span>
           <span class="pts">Fase 1: ${r.correct1 || 0}/15 · Fase 2: ${r.correct2 || 0}/12<br>${fmtTime(r.time)} no total · ${r.points} pts</span>
         </div>`).join('');
     }
