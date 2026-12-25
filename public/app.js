@@ -615,14 +615,6 @@ function renderHome() {
 // ganhadas e as trancadas.
 function renderRewards() {
   const p = me.player;
-  const coupon = $('rewards-coupon');
-  if (p.prizeCode) {
-    coupon.style.display = 'block';
-    coupon.innerHTML = `🎉 <b>Você gabaritou as duas fases!</b><br>Seu cupom de 15% na loja Mais Orquídeas é <b>${p.prizeCode}</b> (válido até 25/12/2026).`;
-  } else {
-    coupon.style.display = 'none';
-    coupon.innerHTML = '';
-  }
   const grid = $('rewards-grid');
   grid.innerHTML = '';
   // Cartas de conquista das fases zeradas/gabaritadas, junto da
@@ -994,10 +986,8 @@ function showResult(fin) {
     ? `Você acertou ${fin.quizCorrect} de ${fin.totalQuiz} perguntas e resolveu ${fin.pestCorrect} de ${fin.totalPests} pragas — ${fin.points} pontos.`
     : `Você acertou ${fin.correctCount} de ${fin.totalSteps} e fez ${fin.points} pontos.`;
   $('result-time').textContent = `Tempo: ${fmtTime(fin.elapsedSeconds)}`;
-  if (fin.prize && fin.prizeCode) {
-    $('result-flower').textContent = `🎉 Você gabaritou as duas fases e ganhou o cupom de 15%! Use o código ${fin.prizeCode} na loja Mais Orquídeas (válido até 25/12/2026).`;
-  } else if (fin.prize || fin.flowered) {
-    $('result-flower').textContent = fin.prize ? '🌸 Parabéns! Você gabaritou as duas fases e sua orquídea floresceu no orquidário!' : '🌸 Parabéns! Sua orquídea floresceu no orquidário! Gabarite a outra fase também para ganhar o cupom de 15%.';
+  if (fin.prize || fin.flowered) {
+    $('result-flower').textContent = fin.prize ? '🌸 Parabéns! Você gabaritou as duas fases e sua orquídea floresceu no orquidário!' : '🌸 Parabéns! Sua orquídea floresceu no orquidário! Gabarite a outra fase também!';
   } else {
     $('result-flower').textContent = 'Sua orquídea ainda não floresceu. Jogue de novo para tentar o gabarito!';
   }

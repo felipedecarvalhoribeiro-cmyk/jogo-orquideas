@@ -629,13 +629,13 @@ function presentedOptions(item, runId, stepIndex) {
   };
 }
 
-const COUPON_CODE = 'DESAFIO15'; // 15%, só gabaritando as duas fases
-// Validade do cupom (Felipão, 2026-12-21): até 25/12/2026; nessa data sai
-// do jogo. Para desligar a exibição sem apagar a lógica de gabarito das
-// duas fases: COUPON_UNTIL=off (ou uma data passada) no ambiente, ou
-// trocar a data abaixo. Depois da validade, prize continua true no
-// backend, mas prizeCode vem null e a tela não mostra código nenhum.
-const COUPON_UNTIL = process.env.COUPON_UNTIL || '2026-12-25';
+const COUPON_CODE = 'DESAFIO15'; // histórico: 15%, só gabaritando as duas fases
+// Cupom removido do jogo em 2026-12-25 (validade encerrada, instrução do
+// Felipão em 2026-12-21). Exibição desligada: prize continua true no
+// backend ao gabaritar as duas fases, mas prizeCode vem null e nenhuma
+// tela mostra código nem oferta. Para um cupom futuro, definir
+// COUPON_UNTIL=AAAA-MM-DD no ambiente e restaurar os textos nas telas.
+const COUPON_UNTIL = process.env.COUPON_UNTIL || 'off';
 function couponCodeFor(now = new Date()) {
   if (!COUPON_UNTIL || COUPON_UNTIL === 'off') return null;
   const todaySP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now);

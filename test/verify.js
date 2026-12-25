@@ -704,7 +704,7 @@ async function waitReady() {
     }
     check('fase 2: 4 cartas na ordem (escolhida primeiro)', JSON.stringify(unlocks2) === JSON.stringify(['flaccida', 'cristata', 'ochroleuca', 'intermedia']), JSON.stringify(unlocks2));
     check('fase 2 gabaritada (12/12 + 4/4)', lastP2.json.finished && lastP2.json.finished.perfect === true && lastP2.json.finished.quizCorrect === 12 && lastP2.json.finished.pestCorrect === 4, JSON.stringify(lastP2.json.finished));
-    check('cupom DESAFIO15 ao gabaritar as duas fases (prize)', lastP2.json.finished && lastP2.json.finished.prize === true && lastP2.json.finished.prizeCode === 'DESAFIO15', JSON.stringify(lastP2.json.finished));
+    check('gabarito nas duas fases (prize) sem cupom exibido (removido 2026-12-25)', lastP2.json.finished && lastP2.json.finished.prize === true && !lastP2.json.finished.prizeCode, JSON.stringify(lastP2.json.finished));
     const me2b = await req('GET', '/api/me', null, tokenA);
     check('coleção com 9 cartas e fase 2 concluída', me2b.json && me2b.json.player.unlockedCards.length === 9 && me2b.json.player.completedPhase2 === true, JSON.stringify(me2b.json && me2b.json.player));
     check('Coelogyne floresceu no 2º vaso', me2b.json && me2b.json.garden2 && me2b.json.garden2.state === 'flowered', JSON.stringify(me2b.json && me2b.json.garden2));
@@ -725,15 +725,16 @@ async function waitReady() {
     check('carta de conquista da fase 2 (Mestre das Coelogyne) servida e usada no gabarito da fase 2',
       conquista2.status === 200 && appJsConquista.text.includes('mestre-das-coelogyne.jpg')
       && appJsConquista.text.includes('Mestre das Coelogyne'));
-    // Cupom encontrável depois: /api/me traz prizeCode e o último
-    // resultado revisto também (antes só aparecia ao terminar a partida).
-    check('cupom visível depois: player.prizeCode e lastResult.prizeCode',
-      me2b.json.player.prizeCode === 'DESAFIO15'
+    // Cupom removido em 2026-12-25: prize segue true, mas nenhum código
+    // é exposto em /api/me nem no último resultado revisto.
+    check('cupom removido: player.prizeCode e lastResult.prizeCode nulos',
+      !me2b.json.player.prizeCode
       && me2b.json.lastResult && me2b.json.lastResult.prize === true
-      && me2b.json.lastResult.prizeCode === 'DESAFIO15',
+      && !me2b.json.lastResult.prizeCode,
       JSON.stringify({ prizeCode: me2b.json.player.prizeCode, lastResult: me2b.json.lastResult }));
-    check('cupom aparece na tela Recompensas (rewards-coupon)',
-      home.text.includes('id="rewards-coupon"') && appJsConquista.text.includes('rewards-coupon'));
+    check('sem bloco de cupom na tela Recompensas nem oferta nas telas',
+      !home.text.includes('rewards-coupon') && !appJsConquista.text.includes('rewards-coupon')
+      && !home.text.toLowerCase().includes('cupom') && !appJsConquista.text.toLowerCase().includes('cupom'));
     check('Recompensas: gabarito nas duas fases libera as duas cartas de conquista',
       JSON.stringify(me2b.json.player.achievements.map((a) => [a.phase, a.id, a.photo])) === JSON.stringify([
         [1, 'mestre-das-cattleyas', '/assets/mestre-das-cattleyas.jpg'],
@@ -996,7 +997,7 @@ async function waitReady() {
     const card = await req('GET', '/assets/mestre-das-cattleyas.jpg');
     check('carta de conquista (Mestre das Cattleyas) existe e é servida', card.status === 200 && home.text.includes('mestre-das-cattleyas.jpg'));
     const appJs = await req('GET', '/app.js');
-    check('app.js promete cupom só gabaritando as duas fases', appJs.status === 200 && appJs.text.includes('gabaritou as duas fases e ganhou o cupom de 15%'));
+    check('app.js mostra só parabéns ao gabaritar as duas fases (sem cupom)', appJs.status === 200 && appJs.text.includes('Parabéns! Você gabaritou as duas fases') && !appJs.text.toLowerCase().includes('cupom'));
     check('alerta de nível existe (dica de regar/adubar ao subir de estágio)', appJs.status === 200 && home.text.includes('unlock-tip') && appJs.text.includes('Regue e adube para fazer a semente brotar') && appJs.text.includes('Regue e adube para ela florir'));
     check('ranking só tem Voltar ao início, sem botão Voltar (Mestre, 2026-12-09)', home.text.includes('btn-ranking-home') && !home.text.includes('btn-ranking-back') && appJs.status === 200 && !appJs.text.includes('btn-ranking-back'));
     check('linha do ranking em grade, nome em até 2 linhas sem quebrar letra a letra (Felipão, 2026-12-21)',

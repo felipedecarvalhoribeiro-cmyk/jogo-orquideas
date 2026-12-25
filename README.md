@@ -12,11 +12,11 @@ partida, em data.js buildSteps/drawQuestions).
 Regra (2026-12-21): 3 acertos de cultivo = 1 carta; o ataque de praga vem
 depois do bloco e NÃO conta nos 3 da próxima carta. Gabarito = todas as
 perguntas certas E todas as pragas resolvidas. O cupom de 15% (código
-DESAFIO15, criado na loja, válido até 25/12/2026) só vale para quem
-gabaritar as DUAS fases, uma única vez. A Fase 2 é aberta pra todo
-mundo (decisão 2026-12-21), sem trava das cartas da Fase 1. Depois de 25/12 a exibição desliga
-sozinha (`COUPON_UNTIL` em data.js / ambiente; `off` desliga na hora) sem
-apagar a lógica de gabarito. Artes da Coelogyne criadas em 2026-12-21 (`public/assets/coelogyne-*.png`,
+DESAFIO15, só para quem gabaritasse as DUAS fases) foi REMOVIDO do jogo
+em 2026-12-25, no fim da validade: nenhuma tela mostra código nem oferta
+e `prizeCode` vem null; a lógica de gabarito das duas fases continua.
+A Fase 2 é aberta pra todo mundo (decisão 2026-12-21), sem trava das
+cartas da Fase 1. Artes da Coelogyne criadas em 2026-12-21 (`public/assets/coelogyne-*.png`,
 7 por espécie, vaso marrom, floração pendente).
 Status: PUBLICADO em 2026-12-21 com autorização do Felipão (push no
 GitHub + deploy automático Vercel em jogo-orquideas.vercel.app, embutido
@@ -91,13 +91,12 @@ Variáveis de ambiente:
   carta a desbloquear. A Fase 2 é a última parada do caminho, só com "?".
 - **Compartilhar:** cada carta desbloqueada tem botão de compartilhar
   ("Ganhei a carta ..."), a imagem de conquista tem nome, pontos, tempo,
-  mascote florida e o cupom de 15%, e o botão "Indicar amigos" compartilha
+  mascote florida, e o botão "Indicar amigos" compartilha
   o link público do jogo.
 - **Jogar de novo:** pode jogar de novo quando quiser, quantas vezes
   quiser — até quem já fez 100%. O ranking mostra uma linha por jogador,
   somando só a melhor partida de cada fase, então jogar de novo não
   duplica ninguém no ranking.
-  O cupom DESAFIO15 (15%) só vale gabaritando as duas fases, uma vez.
 
 ## Publicar (hospedagem)
 
